@@ -24,6 +24,19 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
 
 ### Added
 
+- Consumidor de la cola `notify.messages` (exchange `notify.exchange`, routing key
+  `notify.message`), los mensajes que publica `pet`, con Reactor RabbitMQ.
+  - Declara la topología con la misma definición que `pet` (exchange direct durable,
+    cola durable sin argumentos y binding), así que puede arrancar antes o después de `pet`.
+  - Cada mensaje (`{id, description, detail}` en JSON) se registra en el log (INFO) y,
+    después, se confirma al broker con ACK manual, que también queda en el log. Los
+    mensajes se procesan de uno en uno con un prefetch de 10.
+  - El message-id del mensaje es el request id de sus líneas de log (o un UUID si falta).
+  - Un mensaje con cuerpo inválido se registra como error (cuerpo truncado a 500
+    caracteres) y se descarta sin reencolar; un fallo al procesarlo lo devuelve a la cola.
+    En ningún caso se detiene el consumo.
+  - Arranca aunque RabbitMQ no esté disponible y reintenta la conexión con espera
+    creciente de 1 s hasta 30 s, sin límite de intentos.
 - `GET /api/v1/stats`: estadísticas de consumo que el broker mantiene para el exchange
   (`notify.exchange`) y la cola (`notify.messages`) configurados, obtenidas en cada
   llamada de la API HTTP de RabbitMQ Management.
@@ -58,6 +71,7 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
 
 ### Notes
 
+- Los mensajes inválidos se pierden: no hay cola de mensajes fallidos (DLX) todavía.
 - `GET /api/v1/stats` necesita el plugin `rabbitmq_management` en el broker y un usuario
   con tag `monitoring` o `administrator`. Los contadores son del broker: incluyen a todos
   los productores y consumidores y se reinician cuando el broker se reinicia.
