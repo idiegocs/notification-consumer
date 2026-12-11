@@ -1,4 +1,4 @@
-package com.dc.notification_consumer.management;
+package com.dc.notification_consumer.model;
 
 /**
  * Estadísticas de una cola según el broker.

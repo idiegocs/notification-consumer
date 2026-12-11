@@ -1,14 +1,14 @@
-package com.dc.notification_consumer.management.rabbit;
+package com.dc.notification_consumer.client.rabbit;
 
-import com.dc.notification_consumer.management.BrokerResourceNotFoundException;
-import com.dc.notification_consumer.management.BrokerStatsClient;
-import com.dc.notification_consumer.management.BrokerStatsUnavailableException;
-import com.dc.notification_consumer.management.ExchangeStats;
-import com.dc.notification_consumer.management.ManagementProperties;
-import com.dc.notification_consumer.management.QueueStats;
-import com.dc.notification_consumer.management.rabbit.ManagementApiModel.Exchange;
-import com.dc.notification_consumer.management.rabbit.ManagementApiModel.MessageStats;
-import com.dc.notification_consumer.management.rabbit.ManagementApiModel.Queue;
+import com.dc.notification_consumer.client.BrokerStatsClient;
+import com.dc.notification_consumer.client.rabbit.ManagementApiModel.Exchange;
+import com.dc.notification_consumer.client.rabbit.ManagementApiModel.MessageStats;
+import com.dc.notification_consumer.client.rabbit.ManagementApiModel.Queue;
+import com.dc.notification_consumer.config.ManagementProperties;
+import com.dc.notification_consumer.exception.BrokerResourceNotFoundException;
+import com.dc.notification_consumer.exception.BrokerStatsUnavailableException;
+import com.dc.notification_consumer.model.ExchangeStats;
+import com.dc.notification_consumer.model.QueueStats;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.rabbitmq.autoconfigure.RabbitConnectionDetails;
 import org.springframework.http.HttpStatus;
@@ -20,8 +20,8 @@ import reactor.core.publisher.Mono;
 
 import java.util.function.Function;
 
-import static com.dc.notification_consumer.management.rabbit.ManagementApiModel.count;
-import static com.dc.notification_consumer.management.rabbit.ManagementApiModel.rate;
+import static com.dc.notification_consumer.client.rabbit.ManagementApiModel.count;
+import static com.dc.notification_consumer.client.rabbit.ManagementApiModel.rate;
 
 /**
  * Estadísticas desde la API HTTP de RabbitMQ Management

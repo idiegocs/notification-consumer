@@ -55,7 +55,7 @@ Mismas capas que `pet` (petición del usuario):
 | `management/rabbit` | adaptador `RabbitManagementClient` (`WebClient`) y los records que mapean el JSON de la API (snake_case) |
 
 El servicio solo depende del puerto, así que se prueba con Mockito sin HTTP.
-- `management.rabbit.RabbitManagementClient` usa un `WebClient` construido desde el `WebClient.Builder` autoconfigurado (`spring-boot-starter-webclient`) y devuelve `Mono`, con `baseUrl = notification.management.url` y autenticación básica (`notification.management.username/password`, por defecto las mismas variables `RABBITMQ_USERNAME/PASSWORD`).
+- `client.rabbit.RabbitManagementClient` (antes `management.rabbit`, ver D14) usa un `WebClient` construido desde el `WebClient.Builder` autoconfigurado (`spring-boot-starter-webclient`) y devuelve `Mono`, con `baseUrl = notification.management.url` y autenticación básica (`notification.management.username/password`, por defecto las mismas variables `RABBITMQ_USERNAME/PASSWORD`).
 - Endpoints: `GET /api/exchanges/{vhost}/{name}` y `GET /api/queues/{vhost}/{name}`; el vhost sale de `spring.rabbitmq.virtual-host` (por defecto `/`) y se pasa como variable de URI para que se codifique como `%2F`.
 - Se mapean a records internos tolerantes (`message_stats` y sus `*_details` pueden faltar → 0), y el servicio `ConsumptionStatsService` compone la respuesta pública `ConsumptionStatsResponse(exchange, queue, collectedAt)`. Los nombres JSON públicos (camelCase) quedan desacoplados de los del broker (snake_case).
 - `delivered` = `deliver_get` (incluye entregas por push y `basic.get`), `deliverRate` = `deliver_get_details.rate`.
@@ -109,6 +109,21 @@ El servicio solo depende del puerto, así que se prueba con Mockito sin HTTP.
 - `StatsController` anotado con `@Operation` y `@ApiResponse` (200 con `ConsumptionStatsResponse`, 404 y 503 con `ProblemDetail` en `application/problem+json`).
 - Un `OperationCustomizer` añade a todas las operaciones el parámetro de cabecera opcional `X-Request-Id` (D12), para que se vea y se pueda probar desde Swagger UI.
 - `/v3/api-docs` y `/swagger-ui.html` sin autenticación, como el resto de la API (fuera de alcance).
+
+### D14. Paquetes por capas y SOLID (como `pet`)
+Estructura de paquetes de `com.dc.notification_consumer`:
+- `config`: configuración y `@ConfigurationProperties` (`MessagingProperties`, `ManagementProperties`), `ClockConfig`, `OpenApiConfig`, `RequestIdConfig`.
+- `controller`, `dto`, `mapper` (modelo → DTO), `exception` (excepciones de negocio y `ApiExceptionHandler`).
+- `model`: `NotificationMessage`, `ConsumptionStats`, `ExchangeStats`, `QueueStats`.
+- `service`: `ConsumptionStatsService`, `NotificationService` (interfaz) y `LoggingNotificationService`.
+- `client`: `BrokerStatsClient` (puerto); `client.rabbit`: adaptador de la API de management.
+- `messaging`: `NotificationMessageConverter` (puerto); `messaging.rabbit`: consumidor, `ReceiverFactory`, conversor JSON y configuración de topología y conexión.
+- `logging` (request id) y `monitoring` (contribuidores de Actuator).
+
+Principios aplicados:
+- **S**: el consumidor solo orquesta recibir → convertir → procesar → confirmar; la conversión va en su propia clase; la topología y la conexión, en configuraciones separadas; el mapeo a DTO, en un mapper.
+- **O/D**: el servicio y el consumidor dependen de interfaces (`BrokerStatsClient`, `NotificationService`, `NotificationMessageConverter`, `ReceiverFactory`, `AmqpAdmin`); el servicio de estadísticas devuelve modelo, no DTOs de la API.
+- La propagación del request id se activa en un único punto (`RequestIdConfig`), no desde constructores.
 
 ## Risks / Trade-offs
 - [Reactor RabbitMQ sin versiones desde 2023 y fuera del BOM de Spring Boot] → Versión fijada; el test de integración de consumo detecta incompatibilidades con `reactor-core`/`amqp-client` de Spring Boot 4. Si se rompe, la alternativa es `@RabbitListener` con `Mono`.

@@ -1,4 +1,4 @@
-package com.dc.notification_consumer.management;
+package com.dc.notification_consumer.config;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

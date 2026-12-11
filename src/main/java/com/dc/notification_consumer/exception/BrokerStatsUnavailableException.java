@@ -1,4 +1,4 @@
-package com.dc.notification_consumer.management;
+package com.dc.notification_consumer.exception;
 
 /**
  * No se han podido obtener las estadísticas del broker: la API no responde a

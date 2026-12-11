@@ -1,4 +1,4 @@
-package com.dc.notification_consumer.messaging;
+package com.dc.notification_consumer.config;
 
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.context.properties.ConfigurationProperties;

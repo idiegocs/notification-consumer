@@ -1,12 +1,12 @@
 package com.dc.notification_consumer.service;
 
+import com.dc.notification_consumer.client.BrokerStatsClient;
+import com.dc.notification_consumer.config.MessagingProperties;
 import com.dc.notification_consumer.dto.ConsumptionStatsResponse;
 import com.dc.notification_consumer.dto.ExchangeStatsResponse;
 import com.dc.notification_consumer.dto.QueueStatsResponse;
-import com.dc.notification_consumer.management.BrokerStatsClient;
-import com.dc.notification_consumer.management.ExchangeStats;
-import com.dc.notification_consumer.management.QueueStats;
-import com.dc.notification_consumer.messaging.MessagingProperties;
+import com.dc.notification_consumer.model.ExchangeStats;
+import com.dc.notification_consumer.model.QueueStats;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

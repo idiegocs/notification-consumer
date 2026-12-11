@@ -1,10 +1,10 @@
-package com.dc.notification_consumer.management.rabbit;
+package com.dc.notification_consumer.client.rabbit;
 
-import com.dc.notification_consumer.management.BrokerResourceNotFoundException;
-import com.dc.notification_consumer.management.BrokerStatsUnavailableException;
-import com.dc.notification_consumer.management.ExchangeStats;
-import com.dc.notification_consumer.management.ManagementProperties;
-import com.dc.notification_consumer.management.QueueStats;
+import com.dc.notification_consumer.config.ManagementProperties;
+import com.dc.notification_consumer.exception.BrokerResourceNotFoundException;
+import com.dc.notification_consumer.exception.BrokerStatsUnavailableException;
+import com.dc.notification_consumer.model.ExchangeStats;
+import com.dc.notification_consumer.model.QueueStats;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;

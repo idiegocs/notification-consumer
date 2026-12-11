@@ -1,6 +1,6 @@
 package com.dc.notification_consumer.messaging.rabbit;
 
-import com.dc.notification_consumer.messaging.MessagingProperties;
+import com.dc.notification_consumer.config.MessagingProperties;
 import com.rabbitmq.client.ConnectionFactory;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;

@@ -1,4 +1,4 @@
-package com.dc.notification_consumer.messaging;
+package com.dc.notification_consumer.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import tools.jackson.databind.JsonNode;
@@ -14,5 +14,5 @@ import tools.jackson.databind.JsonNode;
  * @param detail      objeto JSON libre con los datos del mensaje
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record InboundMessage(String id, String description, JsonNode detail) {
+public record NotificationMessage(String id, String description, JsonNode detail) {
 }

@@ -1,4 +1,4 @@
-package com.dc.notification_consumer.management;
+package com.dc.notification_consumer.config;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

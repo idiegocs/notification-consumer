@@ -1,5 +1,9 @@
-package com.dc.notification_consumer.management;
+package com.dc.notification_consumer.client;
 
+import com.dc.notification_consumer.exception.BrokerResourceNotFoundException;
+import com.dc.notification_consumer.exception.BrokerStatsUnavailableException;
+import com.dc.notification_consumer.model.ExchangeStats;
+import com.dc.notification_consumer.model.QueueStats;
 import reactor.core.publisher.Mono;
 
 /**

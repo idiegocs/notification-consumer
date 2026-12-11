@@ -1,5 +1,6 @@
-package com.dc.notification_consumer.messaging;
+package com.dc.notification_consumer.service;
 
+import com.dc.notification_consumer.model.NotificationMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -10,10 +11,10 @@ import reactor.core.publisher.Mono;
  */
 @Slf4j
 @Component
-public class LoggingNotificationHandler implements NotificationHandler {
+public class LoggingNotificationService implements NotificationService {
 
     @Override
-    public Mono<Void> handle(InboundMessage message) {
+    public Mono<Void> handle(NotificationMessage message) {
         return Mono.fromRunnable(() -> log.info("Notificación recibida id={} description={} detail={}",
                 message.id(), message.description(), message.detail()));
     }

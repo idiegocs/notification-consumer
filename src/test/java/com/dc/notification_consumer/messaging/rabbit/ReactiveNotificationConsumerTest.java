@@ -1,9 +1,9 @@
 package com.dc.notification_consumer.messaging.rabbit;
 
-import com.dc.notification_consumer.messaging.InboundMessage;
-import com.dc.notification_consumer.messaging.LoggingNotificationHandler;
-import com.dc.notification_consumer.messaging.MessagingProperties;
-import com.dc.notification_consumer.messaging.NotificationHandler;
+import com.dc.notification_consumer.config.MessagingProperties;
+import com.dc.notification_consumer.model.NotificationMessage;
+import com.dc.notification_consumer.service.LoggingNotificationService;
+import com.dc.notification_consumer.service.NotificationService;
 import com.rabbitmq.client.AMQP;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,15 +58,15 @@ class ReactiveNotificationConsumerTest {
     @Mock
     private AmqpAdmin amqpAdmin;
     @Mock
-    private NotificationHandler handler;
+    private NotificationService notificationService;
 
     @BeforeEach
     void setUp() {
         when(receiverFactory.create()).thenReturn(receiver);
     }
 
-    private ReactiveNotificationConsumer consumer(NotificationHandler notificationHandler) {
-        return new ReactiveNotificationConsumer(receiverFactory, amqpAdmin, properties, jsonMapper, notificationHandler);
+    private ReactiveNotificationConsumer consumer(NotificationService notificationService) {
+        return new ReactiveNotificationConsumer(receiverFactory, amqpAdmin, properties, jsonMapper, notificationService);
     }
 
     private void deliver(AcknowledgableDelivery... deliveries) {
@@ -84,14 +84,14 @@ class ReactiveNotificationConsumerTest {
 
     @Test
     void passesThePetMessageToTheHandlerAndAcksIt() {
-        when(handler.handle(any())).thenReturn(Mono.empty());
+        when(notificationService.handle(any())).thenReturn(Mono.empty());
         AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
         deliver(delivery);
 
-        StepVerifier.create(consumer(handler).consume()).verifyComplete();
+        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
 
-        ArgumentCaptor<InboundMessage> message = ArgumentCaptor.forClass(InboundMessage.class);
-        verify(handler).handle(message.capture());
+        ArgumentCaptor<NotificationMessage> message = ArgumentCaptor.forClass(NotificationMessage.class);
+        verify(notificationService).handle(message.capture());
         assertThat(message.getValue().id()).isEqualTo("a1");
         assertThat(message.getValue().description()).isEqualTo("Alta");
         assertThat(message.getValue().detail()).hasToString("{\"petId\":7}");
@@ -101,29 +101,29 @@ class ReactiveNotificationConsumerTest {
 
     @Test
     void ignoresUnknownFields() {
-        when(handler.handle(any())).thenReturn(Mono.empty());
+        when(notificationService.handle(any())).thenReturn(Mono.empty());
         AcknowledgableDelivery delivery = delivery(
                 "{\"id\":\"a2\",\"description\":\"Con extra\",\"detail\":{},\"extra\":true}", "a2");
         deliver(delivery);
 
-        StepVerifier.create(consumer(handler).consume()).verifyComplete();
+        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
 
-        verify(handler).handle(new InboundMessage("a2", "Con extra", jsonMapper.readTree("{}")));
+        verify(notificationService).handle(new NotificationMessage("a2", "Con extra", jsonMapper.readTree("{}")));
         verify(delivery).ack();
     }
 
     @Test
     void acksOnlyAfterTheHandlerCompletes() {
         PublisherProbe<Void> handling = PublisherProbe.empty();
-        when(handler.handle(any())).thenReturn(handling.mono());
+        when(notificationService.handle(any())).thenReturn(handling.mono());
         AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
         deliver(delivery);
 
-        StepVerifier.create(consumer(handler).consume()).verifyComplete();
+        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
 
         handling.assertWasSubscribed();
-        InOrder order = inOrder(handler, delivery);
-        order.verify(handler).handle(any());
+        InOrder order = inOrder(notificationService, delivery);
+        order.verify(notificationService).handle(any());
         order.verify(delivery).ack();
     }
 
@@ -131,10 +131,10 @@ class ReactiveNotificationConsumerTest {
     void logsTheMessageAndThenTheAckWithTheMessageIdAsRequestId(CapturedOutput output) {
         deliver(delivery(PET_BODY, "a1"));
 
-        StepVerifier.create(consumer(new LoggingNotificationHandler()).consume()).verifyComplete();
+        StepVerifier.create(consumer(new LoggingNotificationService()).consume()).verifyComplete();
 
         String out = output.getOut();
-        int received = out.indexOf("[a1] c.d.n.m.LoggingNotificationHandler");
+        int received = out.indexOf("[a1] c.d.n.s.LoggingNotificationService");
         int acked = out.indexOf("[a1] c.d.n.m.r.ReactiveNotificationConsumer");
         assertThat(received).as("línea del mensaje con request id").isNotNegative();
         assertThat(acked).as("línea del ACK con request id").isGreaterThan(received);
@@ -146,7 +146,7 @@ class ReactiveNotificationConsumerTest {
     void declaresTheTopologyBeforeConsuming() {
         deliver();
 
-        StepVerifier.create(consumer(handler).consume()).verifyComplete();
+        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
 
         InOrder order = inOrder(amqpAdmin, receiver);
         order.verify(amqpAdmin).initialize();
@@ -158,7 +158,7 @@ class ReactiveNotificationConsumerTest {
         PublisherProbe<AcknowledgableDelivery> deliveries = PublisherProbe.of(Flux.never());
         when(receiver.consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class)))
                 .thenReturn(deliveries.flux());
-        ReactiveNotificationConsumer consumer = consumer(handler);
+        ReactiveNotificationConsumer consumer = consumer(notificationService);
 
         consumer.start();
         await().atMost(Duration.ofSeconds(5)).until(deliveries::wasSubscribed);

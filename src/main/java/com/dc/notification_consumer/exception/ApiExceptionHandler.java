@@ -1,7 +1,5 @@
 package com.dc.notification_consumer.exception;
 
-import com.dc.notification_consumer.management.BrokerResourceNotFoundException;
-import com.dc.notification_consumer.management.BrokerStatsUnavailableException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;

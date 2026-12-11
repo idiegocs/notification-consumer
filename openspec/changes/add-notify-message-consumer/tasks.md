@@ -1,6 +1,6 @@
 # Tasks
 
-Orden de ejecución (decidido por el usuario tras la tarea 2.3): grupo 1 → 4 (Actuator) → 3.1-3.2 → 7 (logging, añadido después de 3.2) → 3.3-3.6 → 8 (OpenAPI, añadido después de 3.5) → 2 (consumo, desde 2.4) → 5 → 6. Los números de tarea se conservan porque ya aparecen en commits.
+Orden de ejecución (decidido por el usuario tras la tarea 2.3): grupo 1 → 4 (Actuator) → 3.1-3.2 → 7 (logging, añadido después de 3.2) → 3.3-3.6 → 8 (OpenAPI, añadido después de 3.5) → 2.4 → 9 (paquetes y SOLID, añadido después de 2.4) → 2 (consumo, desde 2.5) → 5 → 6. Los números de tarea se conservan porque ya aparecen en commits.
 
 ## 1. Build, dependencias y versión
 
@@ -39,6 +39,11 @@ Orden de ejecución (decidido por el usuario tras la tarea 2.3): grupo 1 → 4 (
 - [x] 8.2 `config.OpenApiConfig` (título, descripción y versión desde `BuildProperties`) y `OperationCustomizer` que añade la cabecera opcional `X-Request-Id` a todas las operaciones; verificar con test de contexto (sin broker, `WebTestClient`) que `/v3/api-docs` tiene `info.version` igual a la versión del pom y el parámetro `X-Request-Id` en `GET /api/v1/stats`.
 - [x] 8.3 Anotar `StatsController` con `@Operation` y `@ApiResponse` (200 `ConsumptionStatsResponse`; 404 y 503 `ProblemDetail` en `application/problem+json`); verificar con test de contexto que `/v3/api-docs` describe las respuestas 200, 404 y 503 de `GET /api/v1/stats` y que `/swagger-ui.html` lleva a Swagger UI (200 tras redirección), y a mano abriendo Swagger UI y ejecutando la petición.
 - [x] 8.4 Añadir a `[Unreleased]` del `CHANGELOG.md` la documentación OpenAPI (`/v3/api-docs`, `/swagger-ui.html`); verificar la entrada.
+
+## 9. Reorganización de paquetes y SOLID (design D14)
+
+- [x] 9.1 Mover y renombrar sin cambiar comportamiento a la estructura por capas de D14 (`config`, `controller`, `dto`, `model`, `exception`, `service`, `client`, `messaging`, `logging`, `monitoring`), con `InboundMessage` → `model.NotificationMessage`, `NotificationHandler` → `service.NotificationService` y `LoggingNotificationHandler` → `service.LoggingNotificationService`; tests en los mismos paquetes; verificar con `./mvnw test` y `./mvnw verify` en verde.
+- [ ] 9.2 Mejoras SOLID de D14: `NotificationMessageConverter` (interfaz en `messaging`, implementación JSON en `messaging.rabbit`) usado por el consumidor; `RabbitMessagingConfig` dividido en `RabbitTopologyConfig` y `RabbitReceiverConfig`; `ConsumptionStatsService` devuelve `model.ConsumptionStats` y `mapper.ConsumptionStatsMapper` lo convierte a DTO en el controller; `config.RequestIdConfig` activa una sola vez la propagación del request id; verificar con tests unitarios nuevos del conversor y del mapper, y `./mvnw test` y `./mvnw verify` en verde.
 
 ## 2. Consumo de mensajes (spec `notification-message-consumption`)
 

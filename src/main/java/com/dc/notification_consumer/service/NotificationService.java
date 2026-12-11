@@ -1,5 +1,6 @@
-package com.dc.notification_consumer.messaging;
+package com.dc.notification_consumer.service;
 
+import com.dc.notification_consumer.model.NotificationMessage;
 import reactor.core.publisher.Mono;
 
 /**
@@ -9,11 +10,11 @@ import reactor.core.publisher.Mono;
  * cambiar qué se hace con un mensaje es cambiar la implementación, sin tocar
  * el consumidor.
  */
-public interface NotificationHandler {
+public interface NotificationService {
 
     /**
      * Procesa el mensaje. El consumidor lo confirma al broker cuando el
      * {@code Mono} completa; si termina con error, se reencola.
      */
-    Mono<Void> handle(InboundMessage message);
+    Mono<Void> handle(NotificationMessage message);
 }

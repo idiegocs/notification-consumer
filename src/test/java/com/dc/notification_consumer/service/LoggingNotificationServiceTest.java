@@ -1,5 +1,6 @@
-package com.dc.notification_consumer.messaging;
+package com.dc.notification_consumer.service;
 
+import com.dc.notification_consumer.model.NotificationMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -10,13 +11,13 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(OutputCaptureExtension.class)
-class LoggingNotificationHandlerTest {
+class LoggingNotificationServiceTest {
 
-    private final LoggingNotificationHandler handler = new LoggingNotificationHandler();
+    private final LoggingNotificationService handler = new LoggingNotificationService();
 
     @Test
     void logsIdDescriptionAndDetailAsCompactJson(CapturedOutput output) {
-        InboundMessage message = new InboundMessage("a1", "Alta",
+        NotificationMessage message = new NotificationMessage("a1", "Alta",
                 JsonMapper.builder().build().readTree("{ \"petId\" : 7 }"));
 
         StepVerifier.create(handler.handle(message)).verifyComplete();
@@ -27,7 +28,7 @@ class LoggingNotificationHandlerTest {
 
     @Test
     void doesNothingUntilSubscribed(CapturedOutput output) {
-        handler.handle(new InboundMessage("b2", "Sin suscribir", null));
+        handler.handle(new NotificationMessage("b2", "Sin suscribir", null));
 
         assertThat(output).doesNotContain("b2");
     }

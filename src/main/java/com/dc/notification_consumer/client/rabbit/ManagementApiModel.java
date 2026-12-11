@@ -1,4 +1,4 @@
-package com.dc.notification_consumer.management.rabbit;
+package com.dc.notification_consumer.client.rabbit;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;

@@ -1,4 +1,4 @@
-package com.dc.notification_consumer.management;
+package com.dc.notification_consumer.model;
 
 /**
  * Estadísticas de un exchange según el broker.
