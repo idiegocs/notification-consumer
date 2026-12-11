@@ -114,6 +114,20 @@
 				</executions>
 			</plugin>
 			<plugin>
+				<!-- Tests de integración (*IT, con Testcontainers): solo en ./mvnw verify.
+				     ./mvnw test ejecuta únicamente los unitarios (*Test, *Tests), sin Docker. -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-failsafe-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>integration-test</goal>
+							<goal>verify</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
 				<!-- La versión del componente debe seguir Semantic Versioning -->
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-enforcer-plugin</artifactId>

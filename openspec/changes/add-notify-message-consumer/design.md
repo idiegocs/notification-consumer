@@ -63,6 +63,12 @@ El listener (`rabbit.NotificationListener`) solo adapta AMQP → `InboundMessage
 - Versión `0.1.0-SNAPSHOT`: primera funcionalidad (MINOR) y aún 0.x porque la API no se considera estable.
 - La regla de incremento se documenta en un `CHANGELOG.md` (formato Keep a Changelog) con la entrada `0.1.0`.
 
+### D10. Estrategia de tests: mayoría unitarios con Mockito, integración mínima y separada
+- **Unitarios (`*Test`, surefire, `./mvnw test`)**: sin Docker ni broker. Mockito para colaboradores (`NotificationHandler`, `RabbitManagementClient`, `ConsumptionStatsService`), `@WebMvcTest` + `@MockitoBean` para el controlador, `MockRestServiceServer` para el cliente HTTP, `ApplicationContextRunner` para validar propiedades, `OutputCaptureExtension` para el log, y el `JacksonJsonMessageConverter` real con `Message` construidos como los de `pet` para probar la conversión (válido, campo extra, cuerpo inválido → `MessageConversionException`).
+- **Integración (`*IT`, failsafe, `./mvnw verify`)**: Testcontainers `rabbitmq:4-management`, solo para lo que exige un broker real: topología compatible con `pet`, consumo extremo a extremo con rechazo sin reencolar, estadísticas contra la API de management real y health de Actuator.
+- Ningún test unitario puede conectar con el RabbitMQ de desarrollo (`localhost:5672`), porque consumiría los mensajes reales de `notify.messages`. Los tests unitarios que levantan contexto Spring fijan `spring.rabbitmq.port` y `notification.management.url` a un puerto cerrado.
+*Alternativa:* todo con Testcontainers. Descartada por el usuario: `./mvnw test` debe ser rápido y no depender de Docker.
+
 ## Risks / Trade-offs
 
 - [Pérdida de mensajes inválidos sin DLX] → Se registra el cuerpo (truncado) y las propiedades en el log de error; DLQ en un cambio posterior coordinado con `pet`.
