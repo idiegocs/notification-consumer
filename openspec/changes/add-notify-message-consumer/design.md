@@ -93,10 +93,10 @@ El servicio solo depende del puerto, así que se prueba con Mockito sin HTTP.
 
 ### D12. Logging con Log4j2, patrón legible y request id
 - Log4j2 en lugar de Logback: se excluye `spring-boot-starter-logging` de `spring-boot-starter` y se añade `spring-boot-starter-log4j2`. El código sigue usando SLF4J (`@Slf4j` de Lombok).
-- `log4j2-spring.xml` con dos appenders y el mismo `PatternLayout` (petición del usuario: patrón legible en ambos, sin JSON):
+- `log4j2.xml` (no `log4j2-spring.xml`: así también lo usan los tests unitarios sin Spring, que sin configuración solo verían ERROR) con dos appenders y el mismo `PatternLayout` (petición del usuario: patrón legible en ambos, sin JSON):
   `%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%t] [%X{requestId}] %c{1.}:%L - %m%n%ex`
   En consola el nivel va coloreado (`%highlight`); el archivo no lleva códigos ANSI.
-- Archivo `${LOG_PATH}/notification-consumer.log` (`logging.file.path`, por defecto `logs`), `RollingFile` diario y por tamaño (10 MB), conservando 7 archivos comprimidos. `logs/` se ignora en git.
+- Archivo `${LOG_PATH}/notification-consumer.log` (`logging.file.path`, por defecto `logs`; sin Spring, `logs`), `RollingFile` diario y por tamaño (10 MB), conservando 7 archivos comprimidos. `logs/` se ignora en git.
 - `%L` (línea) exige calcular la ubicación de cada llamada; el coste es aceptable para el volumen de este servicio y se pidió expresamente.
 - Request id en MDC con la clave `requestId`, propagado por el contexto de Reactor: `io.micrometer:context-propagation` + `spring.reactor.context-propagation: auto` (activa `Hooks.enableAutomaticContextPropagation()`) y un `Slf4jThreadLocalAccessor` registrado para `requestId`. Así el valor sigue en el MDC aunque la cadena cambie de hilo.
   - HTTP: `RequestIdWebFilter` (primer `WebFilter`) toma `X-Request-Id` si es válido o genera un UUID, lo añade a la respuesta y lo escribe en el contexto de Reactor.

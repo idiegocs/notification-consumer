@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Log de notification-consumer: mismo patrón legible en consola y en archivo.
+  Cada línea: fecha con zona, nivel, [hilo], [requestId], clase:línea y mensaje.
+  requestId sale del MDC (RequestIdWebFilter en HTTP, message-id al consumir) y
+  queda vacío fuera de una petición o de un mensaje.
+
+  Se llama log4j2.xml (no log4j2-spring.xml) para que también lo usen los tests
+  unitarios que no arrancan Spring. LOG_PATH lo fija Spring con logging.file.path;
+  sin Spring vale "logs".
+-->
+<Configuration status="WARN">
+    <Properties>
+        <Property name="LOG_PATH">${sys:LOG_PATH:-logs}</Property>
+        <Property name="LOG_FILE">notification-consumer</Property>
+        <Property name="TAIL">[%t] [%X{requestId}] %c{1.}:%L - %m%n%ex</Property>
+    </Properties>
+
+    <Appenders>
+        <!-- follow: sigue a System.out aunque se reemplace (OutputCaptureExtension en tests) -->
+        <Console name="Console" target="SYSTEM_OUT" follow="true">
+            <PatternLayout pattern="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %highlight{%-5level} ${TAIL}" charset="UTF-8"/>
+        </Console>
+
+        <!-- Rota cada día o al llegar a 10 MB; se conservan los 7 archivos rotados más recientes -->
+        <RollingFile name="File"
+                     fileName="${LOG_PATH}/${LOG_FILE}.log"
+                     filePattern="${LOG_PATH}/${LOG_FILE}-%d{yyyy-MM-dd}-%i.log.gz">
+            <PatternLayout pattern="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level ${TAIL}" charset="UTF-8"/>
+            <Policies>
+                <TimeBasedTriggeringPolicy/>
+                <SizeBasedTriggeringPolicy size="10 MB"/>
+            </Policies>
+            <DefaultRolloverStrategy>
+                <Delete basePath="${LOG_PATH}" maxDepth="1">
+                    <IfFileName glob="${LOG_FILE}-*.log.gz">
+                        <IfAccumulatedFileCount exceeds="7"/>
+                    </IfFileName>
+                </Delete>
+            </DefaultRolloverStrategy>
+        </RollingFile>
+    </Appenders>
+
+    <Loggers>
+        <Root level="INFO">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="File"/>
+        </Root>
+    </Loggers>
+</Configuration>

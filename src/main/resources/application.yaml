@@ -18,6 +18,11 @@ spring:
       connect-timeout: 5s
       read-timeout: 5s
 
+# Log4j2 (src/main/resources/log4j2.xml): carpeta del archivo de log
+logging:
+  file:
+    path: ${LOG_PATH:logs}
+
 # 8081 para poder correr a la vez que pet (8080) en la misma máquina
 server:
   port: ${SERVER_PORT:8081}
