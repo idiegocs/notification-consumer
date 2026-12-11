@@ -1,3 +1,24 @@
 spring:
   application:
     name: notification-consumer
+  # RabbitMQ: el contenedor `rabbitmq` que ya corre en la máquina, el mismo que usa pet.
+  # Otro usuario se pasa con RABBITMQ_USERNAME / RABBITMQ_PASSWORD.
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    # Sin esto el cliente espera hasta 60 s a un broker que no responde
+    connection-timeout: 5s
+
+# 8081 para poder correr a la vez que pet (8080) en la misma máquina
+server:
+  port: ${SERVER_PORT:8081}
+
+notification:
+  # Origen de los mensajes (MessagingProperties). Deben coincidir con pet.messaging.*:
+  # la aplicación declara el mismo exchange (direct), cola y binding si no existen.
+  messaging:
+    exchange: notify.exchange
+    queue: notify.messages
+    routing-key: notify.message
