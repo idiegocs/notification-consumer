@@ -21,3 +21,16 @@ Al entregar una versión, la sección `[Unreleased]` pasa a `[X.Y.Z] - AAAA-MM-D
 y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
 
 ## [Unreleased]
+
+### Added
+
+- Spring Boot Actuator, con solo dos endpoints expuestos por HTTP:
+  - `GET /actuator/health`: estado global y de cada componente, incluido RabbitMQ
+    (`rabbit`), sin detalles internos. Responde 503 si algún componente está `DOWN`.
+  - `GET /actuator/info`: versión del componente (`build.version`, la del `pom.xml`,
+    con artefacto, nombre, grupo y fecha de build), versión de Java (`java.version`)
+    y sistema operativo (`os`).
+- Validación de la versión en el build: `maven-enforcer-plugin` falla si la versión
+  del `pom.xml` no cumple Semantic Versioning.
+- Microservicio reactivo sobre Spring WebFlux (Netty), en el puerto 8081 por defecto
+  (`SERVER_PORT`).

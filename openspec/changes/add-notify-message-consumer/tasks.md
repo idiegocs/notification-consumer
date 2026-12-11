@@ -15,7 +15,7 @@ Orden de ejecución (decidido por el usuario tras la tarea 2.3): grupo 1 → 4 (
 - [x] 4.1 `application.yaml`: `management.endpoints.web.exposure.include: health,info`, `management.endpoint.health.show-components: always`, `management.info.os.enabled` y `JavaVersionInfoContributor` que publica solo `java.version` (D8); verificar con test unitario de contexto (sin broker, `WebTestClient`) que `/actuator/info` tiene `java.version` y no `java.jvm`/`java.vendor`, que `/actuator/env` y `/actuator/beans` dan 404, `/actuator/health` da 503 con `components.rabbit.status` = `DOWN` y sin `details`.
 - [x] 4.2 Verificar con test unitario de contexto (`WebTestClient`) que `/actuator/info` incluye `java`, `os` y `build` con `build.artifact` = `notification-consumer` y `build.version` igual a la versión del pom (leída de `BuildProperties`; requiere `build-info` generado por `./mvnw` antes de los tests).
 - [x] 4.3 Test de integración `ActuatorIT` (Testcontainers, `WebTestClient`): `/actuator/health` da 200 `UP` con `components.rabbit.status` = `UP` y sin `details`; verificar con `./mvnw verify -Dit.test=ActuatorIT`.
-- [ ] 4.4 Añadir a `[Unreleased]` del `CHANGELOG.md` Actuator (`health`, `info` con versión) y la validación SemVer del build; verificar la entrada.
+- [x] 4.4 Añadir a `[Unreleased]` del `CHANGELOG.md` Actuator (`health`, `info` con versión) y la validación SemVer del build; verificar la entrada.
 
 ## 3. Estadísticas de consumo (spec `broker-consumption-stats`)
 
