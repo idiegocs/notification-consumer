@@ -1,0 +1,7 @@
+# Solo para tests: Spring carga classpath:/config/application.yaml además del
+# application.yaml principal y con más prioridad. El email queda desactivado para
+# que ningún test intente conectar con Gmail; los tests de email lo activan
+# explícitamente contra servidores SMTP de prueba (GreenMail, Mailpit).
+notification:
+  email:
+    enabled: false

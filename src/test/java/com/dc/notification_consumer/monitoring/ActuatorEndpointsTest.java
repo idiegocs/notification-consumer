@@ -24,13 +24,15 @@ class ActuatorEndpointsTest {
     private WebTestClient webTestClient;
 
     @Test
-    void healthIsDownWithRabbitComponentWithoutDetails() {
+    void healthIsDownWithRabbitComponentWithoutDetailsAndWithoutMail() {
         webTestClient.get().uri("/actuator/health").exchange()
                 .expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
                 .expectBody()
                 .jsonPath("$.status").isEqualTo("DOWN")
                 .jsonPath("$.components.rabbit.status").isEqualTo("DOWN")
-                .jsonPath("$.components.rabbit.details").doesNotExist();
+                .jsonPath("$.components.rabbit.details").doesNotExist()
+                // El health del SMTP está desactivado por defecto (MAIL_HEALTH_ENABLED)
+                .jsonPath("$.components.mail").doesNotExist();
     }
 
     @Test

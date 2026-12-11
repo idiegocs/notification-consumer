@@ -18,6 +18,23 @@ spring:
       connect-timeout: 5s
       read-timeout: 5s
 
+  # Servidor de correo del paso de email (SMTP). Por defecto Gmail con STARTTLS: basta
+  # con MAIL_USERNAME y MAIL_PASSWORD (contraseña de aplicación de Google, no la de la
+  # cuenta). Para Mailpit local: MAIL_HOST=localhost, MAIL_PORT=1025,
+  # MAIL_SMTP_AUTH=false y MAIL_STARTTLS=false. Las credenciales nunca van en el repo.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${MAIL_SMTP_AUTH:true}
+      "[mail.smtp.starttls.enable]": ${MAIL_STARTTLS:true}
+      # Sin timeouts, un SMTP que no responde bloquearía el envío indefinidamente
+      "[mail.smtp.connectiontimeout]": ${MAIL_TIMEOUT_MS:5000}
+      "[mail.smtp.timeout]": ${MAIL_TIMEOUT_MS:5000}
+      "[mail.smtp.writetimeout]": ${MAIL_TIMEOUT_MS:5000}
+
 # Log4j2 (src/main/resources/log4j2.xml): carpeta del archivo de log
 logging:
   file:
@@ -40,12 +57,27 @@ notification:
     url: ${RABBITMQ_MANAGEMENT_URL:http://localhost:15672}
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
+  # Paso de email de cada notificación (EmailProperties). Con enabled=true la aplicación
+  # no arranca si faltan los destinatarios o el remitente (from o spring.mail.username).
+  email:
+    enabled: ${NOTIFICATION_EMAIL_ENABLED:true}
+    # Vacío: se usa spring.mail.username
+    from: ${NOTIFICATION_EMAIL_FROM:}
+    from-name: ${NOTIFICATION_EMAIL_FROM_NAME:Notificaciones Pet}
+    # Uno o varios, separados por comas
+    to: ${NOTIFICATION_EMAIL_TO:}
+    subject-prefix: ${NOTIFICATION_EMAIL_SUBJECT_PREFIX:[Pet]}
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  health:
+    mail:
+      # Con Gmail, cada consulta de /actuator/health abriría una sesión SMTP autenticada,
+      # y un SMTP caído pondría el servicio en DOWN aunque siga consumiendo
+      enabled: ${MAIL_HEALTH_ENABLED:false}
   endpoint:
     health:
       # Estado de cada componente (rabbit...), sin sus detalles internos

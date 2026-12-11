@@ -8,7 +8,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
   - añadir `spring-boot-starter-mail`, y de test `com.icegreen:greenmail-junit5` (versión 2.x, compatible con Jakarta Mail, en la propiedad `greenmail.version`);
   - pasar la versión a `0.2.0-SNAPSHOT` si no lo está.
   - Verificar con `./mvnw -q dependency:resolve` sin errores y `./mvnw test` en verde.
-- [ ] 1.2 Añadir a `application.yaml` las propiedades de D6:
+- [x] 1.2 Añadir a `application.yaml` las propiedades de D6:
   - `spring.mail.*` con las variables `MAIL_*` y los timeouts;
   - `notification.email.*` con las variables `NOTIFICATION_EMAIL_*`;
   - `management.health.mail.enabled: ${MAIL_HEALTH_ENABLED:false}`.
