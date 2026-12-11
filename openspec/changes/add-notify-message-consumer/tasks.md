@@ -58,8 +58,8 @@ Orden de ejecución (decidido por el usuario tras la tarea 2.3): grupo 1 → 4 (
 
 ## 5. Verificación integrada
 
-- [ ] 5.1 Ejecutar `./mvnw test` (solo unitarios, sin Docker, debe pasar con Docker parado) y `./mvnw verify` completo con Docker; comprobar que todos los tests pasan y el enforcer valida la versión.
-- [ ] 5.2 Prueba manual contra el entorno local: arrancar `pet` y este servicio (`./mvnw spring-boot:run`, puerto 8081), enviar un `POST` a `pet` en `/api/v1/messages`, comprobar la línea INFO en el log del consumidor, `GET http://localhost:8081/api/v1/stats` con contadores coherentes y `GET http://localhost:8081/actuator/info` con `build.version` = `0.1.0-SNAPSHOT`.
+- [x] 5.1 Ejecutar `./mvnw test` (solo unitarios, sin Docker, debe pasar con Docker parado) y `./mvnw verify` completo con Docker; comprobar que todos los tests pasan y el enforcer valida la versión.
+- [x] 5.2 Prueba manual contra el entorno local: arrancar `pet` y este servicio (`./mvnw spring-boot:run`, puerto 8081), enviar un `POST` a `pet` en `/api/v1/messages`, comprobar la línea INFO en el log del consumidor, `GET http://localhost:8081/api/v1/stats` con contadores coherentes y `GET http://localhost:8081/actuator/info` con `build.version` = `0.1.0-SNAPSHOT`.
 
 ## 6. Versión, CHANGELOG y revisión de PR
 
