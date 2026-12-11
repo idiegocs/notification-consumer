@@ -46,8 +46,13 @@ public final class RequestIdContext {
         installed = true;
     }
 
+    /** Si el valor es un identificador seguro: 1 a 64 caracteres de [A-Za-z0-9._-]. */
+    public static boolean isValid(String candidate) {
+        return candidate != null && VALID.matcher(candidate).matches();
+    }
+
     /** El valor recibido si es válido (1 a 64 caracteres de [A-Za-z0-9._-]); si no, un UUID nuevo. */
     public static String validOrNew(String candidate) {
-        return candidate != null && VALID.matcher(candidate).matches() ? candidate : UUID.randomUUID().toString();
+        return isValid(candidate) ? candidate : UUID.randomUUID().toString();
     }
 }

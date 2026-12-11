@@ -43,19 +43,23 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
   - Un único email con todos los destinatarios. El log indica a cuántos se envió, no
     sus direcciones.
   - Si el envío falla, se reintenta hasta 2 veces con espera creciente (1 s, máximo
-    5 s); después el paso falla. Cada intento tiene timeouts SMTP de 5 s.
+    5 s); después el paso falla. Cada intento termina en 15 s como máximo, y cada
+    operación con el servidor SMTP en 5 s.
+  - La cabecera `X-Notification-Id` solo se añade si el `id` es un identificador seguro
+    (1 a 64 caracteres de `[A-Za-z0-9._-]`); el log de los pasos muestra `(id no válido)`
+    en lugar de un `id` que no lo es.
   - Configuración por variables de entorno (las credenciales nunca van en el repositorio):
 
     | Variable | Por defecto | Uso |
     |---|---|---|
     | `NOTIFICATION_EMAIL_ENABLED` | `true` | `false` desactiva el paso (no exige ni usa configuración de correo) |
     | `NOTIFICATION_EMAIL_TO` | | Destinatarios, separados por comas (obligatorio) |
-    | `NOTIFICATION_EMAIL_FROM` | `MAIL_USERNAME` | Dirección del remitente |
+    | `NOTIFICATION_EMAIL_FROM` | `MAIL_USERNAME` | Dirección del remitente (admite `Nombre <dirección>`) |
     | `NOTIFICATION_EMAIL_FROM_NAME` | `Notificaciones RB-DC` | Nombre visible del remitente |
     | `NOTIFICATION_EMAIL_SUBJECT_PREFIX` | `[RB-DC]` | Texto delante de la descripción en el asunto |
     | `MAIL_HOST` / `MAIL_PORT` | `smtp.gmail.com` / `587` | Servidor SMTP |
     | `MAIL_USERNAME` / `MAIL_PASSWORD` | | Cuenta SMTP |
-    | `MAIL_SMTP_AUTH` / `MAIL_STARTTLS` | `true` / `true` | Autenticación y STARTTLS |
+    | `MAIL_SMTP_AUTH` / `MAIL_STARTTLS` | `true` / `true` | Autenticación y STARTTLS (obligatorio: sin él no se envía) |
     | `MAIL_TIMEOUT_MS` | `5000` | Timeouts de conexión, lectura y escritura |
     | `MAIL_HEALTH_ENABLED` | `false` | Componente `mail` en `/actuator/health` |
 

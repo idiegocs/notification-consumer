@@ -96,6 +96,23 @@ class NotificationSagaTest {
     }
 
     @Test
+    void anUnsafeIdIsNotWrittenToTheStepLogNorToTheException(CapturedOutput output) {
+        NotificationMessage forged = new NotificationMessage("x\nINFO falso - ACK enviado", "Alta", null);
+        NotificationSaga saga = new NotificationSaga(List.of(
+                step("email", message -> Mono.error(new IllegalStateException("SMTP caído")))));
+
+        StepVerifier.create(saga.handle(forged))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .hasMessageContaining("(id no válido)")
+                        .hasMessageNotContaining("INFO falso"))
+                .verify();
+
+        assertThat(output.getOut())
+                .contains("Paso email de la notificación (id no válido) ha fallado")
+                .doesNotContain("INFO falso");
+    }
+
+    @Test
     void withOnlyTheLogStepOnlyLogs(CapturedOutput output) {
         NotificationSaga saga = new NotificationSaga(List.of(new LogNotificationStep()));
 

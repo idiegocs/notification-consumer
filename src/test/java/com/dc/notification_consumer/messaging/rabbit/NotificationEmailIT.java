@@ -60,6 +60,7 @@ class NotificationEmailIT extends AbstractNotificationConsumptionIT {
         registry.add("spring.mail.password", () -> "");
         registry.add("spring.mail.properties[mail.smtp.auth]", () -> "false");
         registry.add("spring.mail.properties[mail.smtp.starttls.enable]", () -> "false");
+        registry.add("spring.mail.properties[mail.smtp.starttls.required]", () -> "false");
         registry.add("spring.mail.properties[mail.smtp.connectiontimeout]", () -> "2000");
         registry.add("spring.mail.properties[mail.smtp.timeout]", () -> "2000");
         registry.add("spring.mail.properties[mail.smtp.writetimeout]", () -> "2000");

@@ -49,11 +49,11 @@ public class NotificationSaga implements NotificationService {
             long start = System.nanoTime();
             return step.execute(message)
                     .doOnSuccess(done -> log.info("Paso {} de la notificación {} completado en {} ms",
-                            step.name(), message.id(), elapsedMillis(start)))
+                            step.name(), message.safeId(), elapsedMillis(start)))
                     .onErrorMap(error -> {
                         log.error("Paso {} de la notificación {} ha fallado tras {} ms: {}",
-                                step.name(), message.id(), elapsedMillis(start), error.getMessage());
-                        return new NotificationStepException(step.name(), message.id(), error);
+                                step.name(), message.safeId(), elapsedMillis(start), error.getMessage());
+                        return new NotificationStepException(step.name(), message.safeId(), error);
                     });
         });
     }

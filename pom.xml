@@ -170,6 +170,13 @@
 				<configuration>
 					<systemPropertyVariables>
 						<project.version>${project.version}</project.version>
+						<!-- Ningún test envía correo real aunque el entorno tenga MAIL_* o
+						     NOTIFICATION_EMAIL_ENABLED=true: las propiedades de sistema ganan a
+						     las variables de entorno. Los tests de email lo activan con sus
+						     propias propiedades, que tienen más prioridad. -->
+						<notification.email.enabled>false</notification.email.enabled>
+						<spring.mail.host>localhost</spring.mail.host>
+						<spring.mail.port>1</spring.mail.port>
 					</systemPropertyVariables>
 				</configuration>
 			</plugin>
@@ -178,6 +185,14 @@
 				     ./mvnw test ejecuta únicamente los unitarios (*Test, *Tests), sin Docker. -->
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-failsafe-plugin</artifactId>
+				<configuration>
+					<!-- Igual que en surefire: ningún IT envía correo real -->
+					<systemPropertyVariables>
+						<notification.email.enabled>false</notification.email.enabled>
+						<spring.mail.host>localhost</spring.mail.host>
+						<spring.mail.port>1</spring.mail.port>
+					</systemPropertyVariables>
+				</configuration>
 				<executions>
 					<execution>
 						<goals>

@@ -43,6 +43,27 @@ class EmailConfigTest {
     }
 
     @Test
+    void aSenderWithDisplayNameKeepsOnlyTheAddressAndUsesTheNameIfNoFromName() {
+        contextRunner.withPropertyValues(
+                        "notification.email.enabled=true",
+                        "notification.email.from=Avisos RB <avisos@example.com>",
+                        "notification.email.from-name=",
+                        "notification.email.to=uno@example.com")
+                .run(context -> {
+                    EmailSettings settings = context.getBean(EmailSettings.class);
+                    assertThat(settings.from()).isEqualTo("avisos@example.com");
+                    assertThat(settings.fromName()).isEqualTo("Avisos RB");
+                });
+        contextRunner.withPropertyValues(
+                        "notification.email.enabled=true",
+                        "notification.email.from=Avisos RB <avisos@example.com>",
+                        "notification.email.from-name=Notificaciones RB-DC",
+                        "notification.email.to=uno@example.com")
+                .run(context -> assertThat(context.getBean(EmailSettings.class).fromName())
+                        .isEqualTo("Notificaciones RB-DC"));
+    }
+
+    @Test
     void failsWithoutRecipientsNamingTheProperty() {
         contextRunner.withPropertyValues(
                         "notification.email.enabled=true",

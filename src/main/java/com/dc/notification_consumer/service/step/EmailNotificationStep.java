@@ -20,7 +20,8 @@ import java.time.Duration;
  * ({@code notification.email.enabled}).
  * <p>
  * Un fallo puntual del servidor de correo se reintenta aquí, hasta
- * {@value #MAX_RETRIES} veces con espera creciente; si sigue fallando, el paso
+ * {@value #MAX_RETRIES} veces con espera creciente, y cada intento tiene un
+ * límite de 15 s; si sigue fallando, el paso
  * falla y el mensaje sigue la política del consumidor (reencolar una vez).
  * El log indica a cuántos destinatarios se envió, no sus direcciones.
  */
@@ -34,6 +35,12 @@ public class EmailNotificationStep implements NotificationStep {
     static final int MAX_RETRIES = 2;
     static final Duration FIRST_BACKOFF = Duration.ofSeconds(1);
     static final Duration MAX_BACKOFF = Duration.ofSeconds(5);
+    /**
+     * Límite de un intento completo. Los timeouts {@code mail.smtp.*} limitan
+     * cada operación con el servidor, no el intento: un SMTP que responde justo
+     * antes de cada timeout podría alargar un intento sin límite.
+     */
+    static final Duration ATTEMPT_TIMEOUT = Duration.ofSeconds(15);
 
     private final EmailSender emailSender;
     private final NotificationEmailMapper mapper;
@@ -53,16 +60,17 @@ public class EmailNotificationStep implements NotificationStep {
         return Mono.defer(() -> {
             EmailMessage email = mapper.toEmail(message);
             return emailSender.send(email)
+                    .timeout(ATTEMPT_TIMEOUT)
                     .retryWhen(Retry.backoff(MAX_RETRIES, FIRST_BACKOFF)
                             .maxBackoff(MAX_BACKOFF)
                             .doBeforeRetry(signal -> log.warn(
                                     "Error al enviar el email de la notificación {} (intento {} de {}): {}; se reintenta",
-                                    message.id(), signal.totalRetries() + 1, MAX_RETRIES + 1,
+                                    message.safeId(), signal.totalRetries() + 1, MAX_RETRIES + 1,
                                     signal.failure().getMessage()))
                             // tras el último intento, el error original y no RetryExhaustedException
                             .onRetryExhaustedThrow((spec, signal) -> signal.failure()))
                     .doOnSuccess(done -> log.info("Email de la notificación {} enviado a {} destinatario(s)",
-                            message.id(), email.to().size()));
+                            message.safeId(), email.to().size()));
         });
     }
 }

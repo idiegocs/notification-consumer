@@ -49,16 +49,22 @@ public class EmailConfig {
                     + "define notification.email.from (NOTIFICATION_EMAIL_FROM) o "
                     + MAIL_USERNAME + " (MAIL_USERNAME)");
         }
-        requireValidAddress(from, isBlank(properties.from())
+        InternetAddress sender = requireValidAddress(from, isBlank(properties.from())
                 ? MAIL_USERNAME + " (MAIL_USERNAME), usado como remitente"
                 : "notification.email.from (NOTIFICATION_EMAIL_FROM)");
 
-        return new EmailSettings(from, nullToEmpty(properties.fromName()), to, nullToEmpty(properties.subjectPrefix()));
+        // "Avisos <a@x.com>": la dirección va sola al envío; el nombre, si no hay from-name
+        String fromName = isBlank(properties.fromName()) && sender.getPersonal() != null
+                ? sender.getPersonal()
+                : nullToEmpty(properties.fromName());
+        return new EmailSettings(sender.getAddress(), fromName, to, nullToEmpty(properties.subjectPrefix()));
     }
 
-    private static void requireValidAddress(String address, String property) {
+    private static InternetAddress requireValidAddress(String address, String property) {
         try {
-            new InternetAddress(address, true).validate();
+            InternetAddress parsed = new InternetAddress(address, true);
+            parsed.validate();
+            return parsed;
         } catch (AddressException e) {
             throw new InvalidEmailConfigurationException(
                     "Dirección de email no válida en " + property + ": '" + address + "'");

@@ -30,6 +30,8 @@ spring:
     properties:
       "[mail.smtp.auth]": ${MAIL_SMTP_AUTH:true}
       "[mail.smtp.starttls.enable]": ${MAIL_STARTTLS:true}
+      # Sin esto, si alguien en la red quita STARTTLS, la contraseña viajaría sin cifrar
+      "[mail.smtp.starttls.required]": ${MAIL_STARTTLS:true}
       # Sin timeouts, un SMTP que no responde bloquearía el envío indefinidamente
       "[mail.smtp.connectiontimeout]": ${MAIL_TIMEOUT_MS:5000}
       "[mail.smtp.timeout]": ${MAIL_TIMEOUT_MS:5000}

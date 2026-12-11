@@ -60,15 +60,15 @@ La interfaz de pasos permite pasar más adelante a estado persistido sin cambiar
 ### D4. Contenido del email (`mapper.NotificationEmailMapper`)
 - **Asunto:** `<subjectPrefix> <description>`, por ejemplo `[RB-DC] Alta` con el prefijo por defecto.
 - **Cuerpo de texto:** `ID`, `Descripción` y `Detalle`, con el `detail` en JSON indentado (`JsonMapper` con `INDENT_OUTPUT`).
-- **Cabecera** `X-Notification-Id: <id>`, para que quien reciba los correos pueda filtrarlos o detectar duplicados (D7).
+- **Cabecera** `X-Notification-Id: <id>`, para que quien reciba los correos pueda filtrarlos o detectar duplicados (D7). Solo si el id es seguro (1 a 64 caracteres de `[A-Za-z0-9._-]`), como el request id: el id llega sin validar y uno con saltos de línea añadiría cabeceras. Por la misma razón, el log de los pasos y `NotificationStepException` usan ese id seguro o `(id no válido)`.
 - **Remitente** `fromName <from>`. `from` es `notification.email.from` o, si está vacío, `spring.mail.username`.
 
 ### D5. Reintentos del paso de email
 - **Reintento:** `EmailNotificationStep` aplica `retryWhen(Retry.backoff(2, 1s).maxBackoff(5s))` al `send`, lo que da 3 intentos como máximo y un WARN por cada reintento.
-- **Timeouts:** cada intento está limitado por los timeouts SMTP de Jakarta Mail (`mail.smtp.connectiontimeout`, `timeout` y `writetimeout`, de 5 s por defecto).
+- **Timeouts:** cada intento completo está limitado a 15 s (`timeout` de Reactor), y dentro de él cada operación con el servidor por los timeouts SMTP de Jakarta Mail (`mail.smtp.connectiontimeout`, `timeout` y `writetimeout`, de 5 s por defecto).
 - **Tras el último intento** el paso falla y se aplica D2.
 - **Por qué dentro del paso:** sin estos reintentos, un corte breve del SMTP consumiría los dos únicos intentos del mensaje (reencolado y reentrega) y la notificación se perdería.
-- **Por qué solo 2 reintentos:** los mensajes se procesan de uno en uno, así que el peor caso, unos 18 s (3 × 5 s más esperas), retrasa los mensajes que vienen detrás.
+- **Por qué solo 2 reintentos:** los mensajes se procesan de uno en uno, así que el peor caso, unos 48 s (3 × 15 s más esperas), retrasa los mensajes que vienen detrás.
 
 ### D6. Configuración
 ```yaml
@@ -81,6 +81,7 @@ spring:
     properties:
       "[mail.smtp.auth]": ${MAIL_SMTP_AUTH:true}
       "[mail.smtp.starttls.enable]": ${MAIL_STARTTLS:true}
+      "[mail.smtp.starttls.required]": ${MAIL_STARTTLS:true}
       "[mail.smtp.connectiontimeout]": ${MAIL_TIMEOUT_MS:5000}
       "[mail.smtp.timeout]": ${MAIL_TIMEOUT_MS:5000}
       "[mail.smtp.writetimeout]": ${MAIL_TIMEOUT_MS:5000}
@@ -124,7 +125,7 @@ El email es el último paso, así que una reentrega por fallo del email no ha en
 
 ## Risks / Trade-offs
 
-- **[El SMTP lento retiene la cola]** Un mensaje puede tardar hasta unos 18 s si el SMTP no responde, y los siguientes esperan. → Timeouts de 5 s y solo 2 reintentos (D5). Paralelizar el consumo queda fuera de este cambio.
+- **[El SMTP lento retiene la cola]** Un mensaje puede tardar hasta unos 48 s si el SMTP no responde o responde muy lento, y los siguientes esperan. → Timeouts de 5 s por operación y 15 s por intento, y solo 2 reintentos (D5). Paralelizar el consumo queda fuera de este cambio.
 - **[Límites de Gmail]** Unos 500 correos al día; Google puede bloquear envíos masivos. → Volumen bajo esperado. Para más volumen, cambiar las variables `MAIL_*` a SES o SendGrid por SMTP sin tocar el código.
 - **[Notificaciones perdidas]** Si el email falla en los 3 intentos y otra vez en la reentrega, el mensaje se descarta y no queda registro duradero. → Error en el log con el id; la DLX queda pendiente (ya anotado en 0.1.0).
 - **[Emails duplicados]** Ver D7. → Cabecera `X-Notification-Id`.

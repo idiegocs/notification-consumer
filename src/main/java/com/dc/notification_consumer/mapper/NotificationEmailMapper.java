@@ -1,6 +1,7 @@
 package com.dc.notification_consumer.mapper;
 
 import com.dc.notification_consumer.config.EmailSettings;
+import com.dc.notification_consumer.logging.RequestIdContext;
 import com.dc.notification_consumer.model.EmailMessage;
 import com.dc.notification_consumer.model.NotificationMessage;
 import tools.jackson.databind.json.JsonMapper;
@@ -11,7 +12,8 @@ import java.util.Map;
  * Construye el email de aviso de una notificación: asunto con el prefijo y la
  * descripción, cuerpo de texto con el id, la descripción y el detalle como
  * JSON indentado, y la cabecera {@code X-Notification-Id} para que quien lo
- * reciba pueda filtrar o detectar duplicados.
+ * reciba pueda filtrar o detectar duplicados (solo si el id es seguro, ver
+ * {@link NotificationMessage#safeId()}).
  */
 public class NotificationEmailMapper {
 
@@ -44,9 +46,10 @@ public class NotificationEmailMapper {
                 Detalle:
                 %s
                 """.formatted(textOr(message.id(), "(sin id)"), description, detail);
-        Map<String, String> headers = message.id() == null
-                ? Map.of()
-                : Map.of(NOTIFICATION_ID_HEADER, message.id());
+        // Solo un id seguro: uno con saltos de línea añadiría cabeceras al email
+        Map<String, String> headers = RequestIdContext.isValid(message.id())
+                ? Map.of(NOTIFICATION_ID_HEADER, message.id())
+                : Map.of();
         return new EmailMessage(settings.from(), settings.fromName(), settings.to(), subject, body, headers);
     }
 

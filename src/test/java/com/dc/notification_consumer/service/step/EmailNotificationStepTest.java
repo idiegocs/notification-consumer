@@ -98,6 +98,28 @@ class EmailNotificationStepTest {
     }
 
     @Test
+    void anAttemptThatNeverEndsIsCutAfter15SecondsAndRetried(CapturedOutput output) {
+        AtomicInteger attempts = new AtomicInteger();
+        when(emailSender.send(any())).thenReturn(Mono.defer(() -> {
+            attempts.incrementAndGet();
+            return Mono.never();
+        }));
+
+        StepVerifier.withVirtualTime(() -> step.execute(MESSAGE))
+                .expectSubscription()
+                .thenAwait(Duration.ofSeconds(14))
+                .then(() -> assertThat(attempts).as("sigue en el primer intento").hasValue(1))
+                .thenAwait(Duration.ofSeconds(2))
+                .then(() -> assertThat(attempts).as("cortado a los 15 s; espera antes de reintentar").hasValue(1))
+                .thenAwait(Duration.ofSeconds(60))
+                .expectError(java.util.concurrent.TimeoutException.class)
+                .verify();
+
+        assertThat(attempts).hasValue(3);
+        assertThat(output.getOut()).contains("(intento 1 de 3)").contains("(intento 2 de 3)");
+    }
+
+    @Test
     void waitsBetweenRetries() {
         AtomicInteger attempts = new AtomicInteger();
         when(emailSender.send(any())).thenReturn(failingFirst(Integer.MAX_VALUE, attempts));

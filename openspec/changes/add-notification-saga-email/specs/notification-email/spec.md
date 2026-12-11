@@ -53,7 +53,7 @@ Con el email activado, el sistema MUST NOT arrancar si falta el remitente (y tam
 - **THEN** la aplicación no arranca y el error indica que la dirección no es válida
 
 ### Requirement: Fallo de envío
-Si el servidor de correo no responde o rechaza el envío, el sistema SHALL reintentar el envío hasta 2 veces más con una espera creciente. Si sigue fallando, el paso de email SHALL fallar y el mensaje SHALL tratarse según el procesamiento de la notificación. Ningún intento MUST esperar más que el timeout configurado (por defecto 5 s).
+Si el servidor de correo no responde o rechaza el envío, el sistema SHALL reintentar el envío hasta 2 veces más con una espera creciente. Si sigue fallando, el paso de email SHALL fallar y el mensaje SHALL tratarse según el procesamiento de la notificación. Cada operación con el servidor MUST esperar como mucho el timeout configurado (por defecto 5 s) y cada intento completo MUST terminar en 15 s como máximo.
 
 #### Scenario: Fallo temporal del servidor
 - **WHEN** el primer intento de envío falla y el segundo funciona

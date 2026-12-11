@@ -3,6 +3,7 @@ package com.dc.notification_consumer.service;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,8 +26,18 @@ class NotificationSagaWithEmailWiringTest {
     @Autowired
     private NotificationSaga saga;
 
+    @Autowired
+    private JavaMailSenderImpl mailSender;
+
     @Test
     void theSagaRunsTheLogStepAndThenTheEmailStep() {
         assertThat(saga.stepNames()).containsExactly("log", "email");
+    }
+
+    @Test
+    void starttlsIsRequiredByDefaultSoThePasswordNeverTravelsInClear() {
+        assertThat(mailSender.getJavaMailProperties())
+                .containsEntry("mail.smtp.starttls.enable", "true")
+                .containsEntry("mail.smtp.starttls.required", "true");
     }
 }

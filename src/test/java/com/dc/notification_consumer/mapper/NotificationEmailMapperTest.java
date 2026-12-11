@@ -55,6 +55,16 @@ class NotificationEmailMapperTest {
     }
 
     @Test
+    void anUnsafeIdNeverBecomesAHeader() {
+        // un id con CRLF añadiría cabeceras (Reply-To) al email
+        EmailMessage email = mapper.toEmail(message("a1\r\nReply-To: atacante@example.com", "Alta", null));
+
+        assertThat(email.headers()).isEmpty();
+        assertThat(mapper.toEmail(message("x".repeat(65), "Alta", null)).headers()).as("demasiado largo").isEmpty();
+        assertThat(mapper.toEmail(message("ñandú", "Alta", null)).headers()).as("no ASCII").isEmpty();
+    }
+
+    @Test
     void missingFieldsHaveReadableFallbacks() {
         EmailMessage email = mapper.toEmail(message(null, " ", "null"));
 
