@@ -13,7 +13,7 @@
     <Properties>
         <Property name="LOG_PATH">${sys:LOG_PATH:-logs}</Property>
         <Property name="LOG_FILE">notification-consumer</Property>
-        <Property name="TAIL">[%t] [%X{requestId}] %c{1.}:%L - %m%n%ex</Property>
+        <Property name="TAIL">[%t] [%X{requestId}] %c{1.}:%L - %enc{%m}{CRLF}%n%ex</Property>
     </Properties>
 
     <Appenders>

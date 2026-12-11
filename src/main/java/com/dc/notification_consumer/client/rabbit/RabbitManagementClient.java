@@ -15,7 +15,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.reactive.function.client.WebClientException;
 import reactor.core.publisher.Mono;
 
 import java.util.function.Function;
@@ -77,8 +76,11 @@ public class RabbitManagementClient implements BrokerStatsClient {
                                 "La API de management en " + baseUrl + " ha respondido " + response.statusCode()
                                         + " a " + path.replace("{vhost}", virtualHost).replace("{name}", name))))
                 .bodyToMono(type)
-                .onErrorMap(WebClientException.class, ex -> new BrokerStatsUnavailableException(
-                        "No se puede consultar la API de management en " + baseUrl + ": " + ex.getMessage(), ex))
+                // Conexión, timeout o respuesta que no es el JSON esperado (p. ej. HTML de un proxy)
+                .onErrorMap(ex -> !(ex instanceof BrokerResourceNotFoundException
+                                || ex instanceof BrokerStatsUnavailableException),
+                        ex -> new BrokerStatsUnavailableException(
+                                "No se puede consultar la API de management en " + baseUrl + ": " + ex.getMessage(), ex))
                 .doOnError(BrokerStatsUnavailableException.class, ex -> log.warn(ex.getMessage()));
     }
 

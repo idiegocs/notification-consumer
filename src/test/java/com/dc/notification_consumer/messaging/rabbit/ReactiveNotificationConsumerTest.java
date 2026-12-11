@@ -7,6 +7,7 @@ import com.dc.notification_consumer.model.NotificationMessage;
 import com.dc.notification_consumer.service.LoggingNotificationService;
 import com.dc.notification_consumer.service.NotificationService;
 import com.rabbitmq.client.AMQP;
+import com.rabbitmq.client.Envelope;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -86,9 +88,32 @@ class ReactiveNotificationConsumerTest {
                 new JsonNotificationMessageConverter(jsonMapper), notificationService);
     }
 
+    /** Entregas seguidas de una cola abierta sin más mensajes (el consumo no termina). */
     private void deliver(AcknowledgableDelivery... deliveries) {
         when(receiver.consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class)))
-                .thenReturn(Flux.just(deliveries));
+                .thenReturn(Flux.just(deliveries).concatWith(Flux.never()));
+    }
+
+    /**
+     * Consume hasta que todas las entregas se han confirmado o rechazado y
+     * cancela (el consumo no termina por sí solo).
+     */
+    private void consumeAll(ReactiveNotificationConsumer consumer, AcknowledgableDelivery... deliveries) {
+        StepVerifier.create(consumer.consume())
+                .expectSubscription()
+                .then(() -> await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+                    verify(receiver).consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class));
+                    for (AcknowledgableDelivery delivery : deliveries) {
+                        assertThat(settled(delivery)).as("mensaje confirmado o rechazado").isTrue();
+                    }
+                }))
+                .thenCancel()
+                .verify(Duration.ofSeconds(10));
+    }
+
+    private static boolean settled(AcknowledgableDelivery delivery) {
+        return mockingDetails(delivery).getInvocations().stream()
+                .anyMatch(invocation -> invocation.getMethod().getName().matches("ack|nack"));
     }
 
     static AcknowledgableDelivery delivery(String body, String messageId) {
@@ -105,7 +130,7 @@ class ReactiveNotificationConsumerTest {
         AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
         deliver(delivery);
 
-        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
+        consumeAll(consumer(notificationService), delivery);
 
         ArgumentCaptor<NotificationMessage> message = ArgumentCaptor.forClass(NotificationMessage.class);
         verify(notificationService).handle(message.capture());
@@ -123,7 +148,7 @@ class ReactiveNotificationConsumerTest {
                 "{\"id\":\"a2\",\"description\":\"Con extra\",\"detail\":{},\"extra\":true}", "a2");
         deliver(delivery);
 
-        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
+        consumeAll(consumer(notificationService), delivery);
 
         verify(notificationService).handle(new NotificationMessage("a2", "Con extra", jsonMapper.readTree("{}")));
         verify(delivery).ack();
@@ -136,7 +161,7 @@ class ReactiveNotificationConsumerTest {
         AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
         deliver(delivery);
 
-        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
+        consumeAll(consumer(notificationService), delivery);
 
         handling.assertWasSubscribed();
         InOrder order = inOrder(notificationService, delivery);
@@ -146,9 +171,10 @@ class ReactiveNotificationConsumerTest {
 
     @Test
     void logsTheMessageAndThenTheAckWithTheMessageIdAsRequestId(CapturedOutput output) {
-        deliver(delivery(PET_BODY, "a1"));
+        AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
+        deliver(delivery);
 
-        StepVerifier.create(consumer(new LoggingNotificationService()).consume()).verifyComplete();
+        consumeAll(consumer(new LoggingNotificationService()), delivery);
 
         String out = output.getOut();
         int received = out.indexOf("[a1] c.d.n.s.LoggingNotificationService");
@@ -166,7 +192,7 @@ class ReactiveNotificationConsumerTest {
         AcknowledgableDelivery valid = delivery(PET_BODY, "a1");
         deliver(invalid, valid);
 
-        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
+        consumeAll(consumer(notificationService), invalid, valid);
 
         verify(invalid).nack(false);
         verify(invalid, never()).ack();
@@ -188,7 +214,7 @@ class ReactiveNotificationConsumerTest {
         AcknowledgableDelivery next = delivery(PET_BODY.replace("a1", "a2"), "a2");
         deliver(failing, next);
 
-        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
+        consumeAll(consumer(notificationService), failing, next);
 
         verify(failing).nack(true);
         verify(failing, never()).ack();
@@ -214,13 +240,14 @@ class ReactiveNotificationConsumerTest {
         when(receiver.consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class)))
                 .thenReturn(Flux.error(new IOException("Connection refused")))
                 .thenReturn(Flux.error(new IOException("Connection refused")))
-                .thenReturn(Flux.just(delivery));
+                .thenReturn(Flux.just(delivery).concatWith(Flux.never()));
 
         StepVerifier.withVirtualTime(() -> consumer(notificationService).consume())
                 .expectSubscription()
                 // 1er reintento tras ~1 s y 2º tras ~2 s (con jitter): a los 10 s ya ha consumido
                 .thenAwait(Duration.ofSeconds(10))
-                .verifyComplete();
+                .thenCancel()
+                .verify();
 
         verify(delivery).ack();
         verify(receiverFactory, times(3)).create();
@@ -240,7 +267,8 @@ class ReactiveNotificationConsumerTest {
         StepVerifier.withVirtualTime(() -> consumer(notificationService).consume())
                 .expectSubscription()
                 .thenAwait(Duration.ofSeconds(5))
-                .verifyComplete();
+                .thenCancel()
+                .verify();
 
         verify(amqpAdmin, times(2)).initialize();
     }
@@ -261,10 +289,61 @@ class ReactiveNotificationConsumerTest {
     }
 
     @Test
+    void reconnectsWhenTheBrokerClosesTheConsumptionAndResetsTheBackoff(CapturedOutput output) {
+        when(notificationService.handle(any())).thenReturn(Mono.empty());
+        AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
+        when(receiver.consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class)))
+                .thenReturn(Flux.error(new IOException("Connection refused")))
+                .thenReturn(Flux.error(new IOException("Connection refused")))
+                // Entrega un mensaje y el broker cierra el consumo (p. ej. se borra la cola)
+                .thenReturn(Flux.just(delivery))
+                .thenReturn(Flux.never());
+
+        StepVerifier.withVirtualTime(() -> consumer(notificationService).consume())
+                .expectSubscription()
+                .thenAwait(Duration.ofSeconds(20))
+                .thenCancel()
+                .verify();
+
+        verify(delivery).ack();
+        verify(receiverFactory, times(4)).create();
+        // Tras procesar el mensaje la cuenta de reintentos vuelve a empezar
+        assertThat(output.getOut())
+                .contains("(Connection refused); reintento 2")
+                .contains("(el broker ha cerrado el consumo de la cola notify.messages); reintento 1");
+    }
+
+    @Test
+    void discardsAMessageThatFailsAgainOnRedelivery(CapturedOutput output) {
+        when(notificationService.handle(any())).thenReturn(Mono.error(new IllegalStateException("fallo del servicio")));
+        AcknowledgableDelivery redelivered = delivery(PET_BODY, "a1");
+        when(redelivered.getEnvelope()).thenReturn(new Envelope(1L, true, "notify.exchange", "notify.message"));
+        deliver(redelivered);
+
+        consumeAll(consumer(notificationService), redelivered);
+
+        verify(redelivered).nack(false);
+        verify(redelivered, never()).nack(true);
+        assertThat(output.getOut())
+                .contains("Error al procesar el mensaje a1 en su reentrega; se descarta (no se reencola)");
+    }
+
+    @Test
+    void logsTheValidatedRequestIdInsteadOfAnUnsafeMessageId(CapturedOutput output) {
+        AcknowledgableDelivery forged = delivery("esto no es json", "x\nINFO falso");
+        deliver(forged);
+
+        consumeAll(consumer(notificationService), forged);
+
+        verify(forged).nack(false);
+        assertThat(output.getOut()).doesNotContain("INFO falso").contains("descartado (no se reencola)");
+    }
+
+    @Test
     void declaresTheTopologyBeforeConsuming() {
         deliver();
 
-        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
+        consumeAll(consumer(notificationService));
 
         InOrder order = inOrder(amqpAdmin, receiver);
         order.verify(amqpAdmin).initialize();

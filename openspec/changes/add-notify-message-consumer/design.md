@@ -37,7 +37,7 @@ Reactor RabbitMQ entrega `Delivery` con el cuerpo en bytes; se convierte con `js
 *Alternativa:* seguir con `JacksonJsonMessageConverter` construyendo un `Message` de Spring AMQP. Descartada: conversión indirecta sin beneficio.
 
 ### D4. Mensajes inválidos: rechazar sin reencolar
-Consumo con ack manual (`consumeManualAck`). Si el cuerpo no se puede convertir (`InvalidNotificationMessageException` del conversor, D14), se registra un error (id de mensaje AMQP y cuerpo truncado a 500 caracteres) y se hace `nack(requeue=false)`. Sin DLX el mensaje se pierde: aceptable en esta fase (proposal: fuera de alcance). Si falla el handler (no esperable), `nack(requeue=true)` para no perder el mensaje. En ningún caso el error corta el `Flux`: se gestiona por mensaje y se sigue con el siguiente.
+Consumo con ack manual (`consumeManualAck`). Si el cuerpo no se puede convertir (`InvalidNotificationMessageException` del conversor, D14), se registra un error (id de mensaje AMQP y cuerpo truncado a 500 caracteres) y se hace `nack(requeue=false)`. Sin DLX el mensaje se pierde: aceptable en esta fase (proposal: fuera de alcance). Si falla el servicio, `nack(requeue=true)` para no perder el mensaje, pero solo una vez: si falla también en la reentrega (`Envelope.isRedeliver()`), `nack(requeue=false)` para que un mensaje envenenado no bloquee la cola en bucle (revisión de PR). En el log el mensaje se identifica por su request id validado, no por el message-id en bruto. En ningún caso el error corta el `Flux`: se gestiona por mensaje y se sigue con el siguiente.
 
 ### D5. Puerto `NotificationService` + implementación `LoggingNotificationService` (antes `NotificationHandler`, ver D14)
 `NotificationService.handle(NotificationMessage)` devuelve `Mono<Void>`. El consumidor (`messaging.rabbit.ReactiveNotificationConsumer`) solo adapta `Delivery` → `NotificationMessage`, llama al servicio y hace ack al completar el `Mono`. La implementación inicial hace `log.info("Notificación recibida id={} description={} detail={}", …)` con `detail` serializado como JSON compacto. Sustituir el log por procesamiento real es cambiar la implementación.
@@ -86,7 +86,8 @@ El servicio solo depende del puerto, así que se prueba con Mockito sin HTTP.
 ### D11. Consumo con Reactor RabbitMQ
 - Dependencia `io.projectreactor.rabbitmq:reactor-rabbitmq` **1.5.6** (versión fijada: ya no está en el BOM de Reactor que gestiona Spring Boot 4).
 - Se mantiene `spring-boot-starter-rabbitmq` solo para: propiedades `spring.rabbitmq.*` y `RabbitConnectionDetails` (que también usa `@ServiceConnection` de Testcontainers), `RabbitAdmin` para declarar la topología (D2) y el health indicator `rabbit` (D8). No hay `@RabbitListener`.
-- `ReceiverOptions` con un `com.rabbitmq.client.ConnectionFactory` propio construido desde `RabbitConnectionDetails` (host, puerto, usuario, contraseña, vhost) y `spring.rabbitmq.connection-timeout`, con recuperación automática de conexión activada y la suscripción de conexión en `Schedulers.boundedElastic()`.
+- `ReceiverOptions` reutiliza la `com.rabbitmq.client.ConnectionFactory` que Spring Boot configura dentro de su `CachingConnectionFactory` (credenciales, vhost, SSL, heartbeat y timeouts de `spring.rabbitmq.*`) y abre la conexión contra todas las direcciones de `RabbitConnectionDetails` (failover), con la suscripción de conexión en `Schedulers.boundedElastic()`. Sin recuperación automática del cliente: la reconexión la hace el reintento del consumidor (revisión de PR: antes se construía una factoría propia sin SSL ni direcciones adicionales).
+- El reintento (`retryWhen(Retry.backoff(∞, 1 s).maxBackoff(30 s).transientErrors(true))`) cubre también que el broker cierre el consumo (el `Flux` de entregas termina): se convierte en error y se reintenta. Cada mensaje procesado se emite para que la espera vuelva a empezar.
 - `ReactiveNotificationConsumer` implementa `SmartLifecycle`: en `start()` se suscribe a `Mono.fromRunnable(rabbitAdmin::initialize).subscribeOn(boundedElastic).thenMany(receiver.consumeManualAck(queue, qos 10)).concatMap(procesar)`; en `stop()` hace `dispose()` del flujo y cierra el `Receiver`.
 - Broker no disponible o conexión perdida: el flujo completo se reintenta con `retryWhen(Retry.backoff(∞, 1 s).maxBackoff(30 s))`, registrando cada fallo en WARN. La aplicación arranca igualmente.
 *Alternativas:* `@RabbitListener` devolviendo `Mono` (descartada por el usuario: quiere consumo reactivo de extremo a extremo); declarar la topología con `Sender.declare*` de Reactor RabbitMQ (descartada: duplicaría la definición de la tarea 2.2).
@@ -102,6 +103,9 @@ El servicio solo depende del puerto, así que se prueba con Mockito sin HTTP.
   - HTTP: `RequestIdWebFilter` (primer `WebFilter`) toma `X-Request-Id` si es válido o genera un UUID, lo añade a la respuesta y lo escribe en el contexto de Reactor.
   - Mensajes: el consumidor (tarea 2.4) hace `contextWrite` con el `message-id` AMQP (o un UUID) para cada mensaje.
 *Alternativa:* structured logging de Spring Boot (ECS/Logstash en JSON). Descartada por el usuario: quiere un patrón legible también en archivo.
+
+### D12b. Mensajes de log sin saltos de línea
+El patrón usa `%enc{%m}{CRLF}`: los saltos de línea de un mensaje (por ejemplo, de la `description` o del cuerpo de un mensaje recibido) se escriben escapados, así que nadie que publique en la cola puede falsificar líneas de log (revisión de PR).
 
 ### D13. Documentación OpenAPI con springdoc (como `pet`)
 - `org.springdoc:springdoc-openapi-starter-webflux-ui` (propiedad `springdoc.version` = 3.2.1, la de `pet`, variante WebFlux).

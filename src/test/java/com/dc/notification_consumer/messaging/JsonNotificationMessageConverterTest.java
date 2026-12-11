@@ -39,7 +39,7 @@ class JsonNotificationMessageConverterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"esto no es json", "{\"id\":", "[1,2]"})
+    @ValueSource(strings = {"esto no es json", "{\"id\":", "[1,2]", "null", "", "\"texto\""})
     void rejectsBodiesThatAreNotANotification(String body) {
         assertThatThrownBy(() -> converter.convert(utf8(body)))
                 .isInstanceOf(InvalidNotificationMessageException.class)

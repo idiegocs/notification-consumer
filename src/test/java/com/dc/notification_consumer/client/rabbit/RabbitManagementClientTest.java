@@ -155,4 +155,23 @@ class RabbitManagementClientTest {
                         .hasCauseInstanceOf(WebClientRequestException.class))
                 .verify();
     }
+
+    @Test
+    void unexpectedResponseBodyMakesStatsUnavailable() {
+        ExchangeFunction loginPage = request -> Mono.just(ClientResponse.create(HttpStatus.OK)
+                .header(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_HTML_VALUE)
+                .body("<html>Login</html>")
+                .build());
+
+        StepVerifier.create(client(loginPage).queueStats("notify.messages"))
+                .expectError(BrokerStatsUnavailableException.class)
+                .verify();
+    }
+
+    @Test
+    void truncatedJsonMakesStatsUnavailable() {
+        StepVerifier.create(client(respond(HttpStatus.OK, "{\"name\":\"notify.messages\",\"messages\":")).queueStats("notify.messages"))
+                .expectError(BrokerStatsUnavailableException.class)
+                .verify();
+    }
 }

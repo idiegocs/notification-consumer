@@ -37,10 +37,14 @@ Primera versión.
     mensajes se procesan de uno en uno con un prefetch de 10.
   - El message-id del mensaje es el request id de sus líneas de log (o un UUID si falta).
   - Un mensaje con cuerpo inválido se registra como error (cuerpo truncado a 500
-    caracteres) y se descarta sin reencolar; un fallo al procesarlo lo devuelve a la cola.
-    En ningún caso se detiene el consumo.
+    caracteres) y se descarta sin reencolar. Un fallo al procesarlo lo devuelve a la cola
+    una vez; si vuelve a fallar en la reentrega, se descarta. En ningún caso se detiene
+    el consumo.
   - Arranca aunque RabbitMQ no esté disponible y reintenta la conexión con espera
-    creciente de 1 s hasta 30 s, sin límite de intentos.
+    creciente de 1 s hasta 30 s, sin límite de intentos; también se reconecta si el
+    broker cierra el consumo (por ejemplo, al borrar la cola).
+  - Usa la misma conexión configurada que Spring (`spring.rabbitmq.*`, incluido SSL y
+    varias direcciones).
 - `GET /api/v1/stats`: estadísticas de consumo que el broker mantiene para el exchange
   (`notify.exchange`) y la cola (`notify.messages`) configurados, obtenidas en cada
   llamada de la API HTTP de RabbitMQ Management.
@@ -66,7 +70,8 @@ Primera versión.
 - Microservicio reactivo sobre Spring WebFlux (Netty), en el puerto 8081 por defecto
   (`SERVER_PORT`).
 - Log con Log4j2, con el mismo patrón legible en consola y en archivo:
-  fecha con zona, nivel, `[hilo]`, `[requestId]`, `clase:línea` y mensaje.
+  fecha con zona, nivel, `[hilo]`, `[requestId]`, `clase:línea` y mensaje (con los
+  saltos de línea escapados, para que no se puedan falsificar líneas).
   - Archivo `logs/notification-consumer.log` (`LOG_PATH`), que rota cada día o a
     los 10 MB y conserva 7 archivos comprimidos.
   - Request id por petición HTTP: se toma la cabecera `X-Request-Id` si es válida

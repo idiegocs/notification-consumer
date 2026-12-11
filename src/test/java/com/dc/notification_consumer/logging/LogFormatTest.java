@@ -46,4 +46,13 @@ class LogFormatTest {
         assertThat(output.getOut()).containsPattern(
                 LINE.formatted(Thread.currentThread().getName(), "", "Sin petición"));
     }
+
+    @Test
+    void lineBreaksInTheMessageCannotForgeLogLines(CapturedOutput output) {
+        log.info("Descripción: hola\n2026-12-11T10:00:00.000+00:00 INFO  [main] [] falso - línea falsa");
+
+        assertThat(output.getOut())
+                .contains("Descripción: hola\\n2026-12-11T10:00:00.000+00:00 INFO  [main] [] falso - línea falsa")
+                .doesNotContainPattern("(?m)^2026-12-11T10:00:00\\.000\\+00:00 INFO");
+    }
 }

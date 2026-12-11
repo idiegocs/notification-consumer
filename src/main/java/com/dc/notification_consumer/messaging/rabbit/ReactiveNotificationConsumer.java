@@ -7,6 +7,7 @@ import com.dc.notification_consumer.messaging.NotificationMessageConverter;
 import com.dc.notification_consumer.model.NotificationMessage;
 import com.dc.notification_consumer.service.NotificationService;
 import com.rabbitmq.client.AMQP;
+import com.rabbitmq.client.Envelope;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.context.SmartLifecycle;
@@ -65,7 +66,8 @@ public class ReactiveNotificationConsumer implements SmartLifecycle {
     public void start() {
         subscription = consume().subscribe(
                 null,
-                error -> log.error("El consumo de la cola {} se ha detenido: {}", properties.queue(), error.getMessage(), error));
+                error -> log.error("El consumo de la cola {} se ha detenido: {}", properties.queue(), error.getMessage(), error),
+                () -> log.error("El consumo de la cola {} ha terminado de forma inesperada", properties.queue()));
     }
 
     @Override
@@ -87,21 +89,27 @@ public class ReactiveNotificationConsumer implements SmartLifecycle {
     /**
      * Declara la topología y consume la cola; cada mensaje se procesa y confirma
      * antes del siguiente. Si el broker no está disponible (al arrancar o
-     * después), se reintenta todo con espera creciente de {@code RETRY_FIRST_BACKOFF}
-     * hasta {@code RETRY_MAX_BACKOFF}, sin límite de intentos; la espera vuelve
-     * a empezar en cuanto se recibe un mensaje.
+     * después) o cierra el consumo (por ejemplo, porque se borra la cola), se
+     * reintenta todo con espera creciente de {@code RETRY_FIRST_BACKOFF} hasta
+     * {@code RETRY_MAX_BACKOFF}, sin límite de intentos. La espera vuelve a
+     * empezar en cuanto se procesa un mensaje.
      */
     Flux<Void> consume() {
         return Mono.fromRunnable(amqpAdmin::initialize)
                 .subscribeOn(Schedulers.boundedElastic())
                 .thenMany(Flux.defer(this::deliveries))
-                .concatMap(this::process)
+                // Emite cada mensaje procesado para que el reintento reinicie su espera (transientErrors)
+                .concatMap(delivery -> process(delivery).thenReturn(delivery))
+                // El consumo solo termina si el broker lo cancela: se trata como un fallo para reintentarlo
+                .concatWith(Mono.error(() -> new IllegalStateException(
+                        "el broker ha cerrado el consumo de la cola " + properties.queue())))
                 .retryWhen(Retry.backoff(Long.MAX_VALUE, RETRY_FIRST_BACKOFF)
                         .maxBackoff(RETRY_MAX_BACKOFF)
                         .transientErrors(true)
                         .doBeforeRetry(signal -> log.warn(
                                 "No se puede consumir de la cola {} ({}); reintento {}",
-                                properties.queue(), describe(signal.failure()), signal.totalRetriesInARow() + 1)));
+                                properties.queue(), describe(signal.failure()), signal.totalRetriesInARow() + 1)))
+                .thenMany(Flux.empty());
     }
 
     private static String describe(Throwable error) {
@@ -125,41 +133,56 @@ public class ReactiveNotificationConsumer implements SmartLifecycle {
     /**
      * Procesa un mensaje y lo confirma. Los errores se resuelven aquí, por
      * mensaje, para no cortar el consumo: un cuerpo inválido se descarta
-     * (nack sin reencolar) y un fallo del servicio devuelve el mensaje a la
-     * cola (nack con reencolado) para no perderlo.
+     * (nack sin reencolar); un fallo del servicio devuelve el mensaje a la
+     * cola una vez (nack con reencolado) y, si vuelve a fallar en la
+     * reentrega, se descarta para que no bloquee la cola en bucle.
+     * <p>
+     * En el log el mensaje se identifica por su request id (el message-id si es
+     * válido), nunca por el message-id sin validar.
      */
     private Mono<Void> process(AcknowledgableDelivery delivery) {
-        String messageId = messageId(delivery);
-        String requestId = RequestIdContext.validOrNew(messageId);
+        String requestId = RequestIdContext.validOrNew(messageId(delivery));
         return Mono.defer(() -> {
                     NotificationMessage message = converter.convert(delivery.getBody());
-                    return notificationService.handle(message).doOnSuccess(done -> ack(delivery, message.id()));
+                    return notificationService.handle(message).doOnSuccess(done -> ack(delivery, requestId));
                 })
                 .onErrorResume(error -> Mono.fromRunnable(() -> {
                     if (error instanceof InvalidNotificationMessageException invalid) {
-                        reject(delivery, messageId, invalid);
+                        reject(delivery, requestId, invalid);
+                    } else if (isRedelivery(delivery)) {
+                        discardAfterRetry(delivery, requestId, error);
                     } else {
-                        requeue(delivery, messageId, error);
+                        requeue(delivery, requestId, error);
                     }
                 }))
                 .contextWrite(context -> context.put(RequestIdContext.KEY, requestId));
     }
 
-    private static void ack(AcknowledgableDelivery delivery, String id) {
+    private static void ack(AcknowledgableDelivery delivery, String requestId) {
         delivery.ack();
-        log.info("ACK enviado al broker para el mensaje {}", id);
+        log.info("ACK enviado al broker para el mensaje {}", requestId);
     }
 
-    private static void reject(AcknowledgableDelivery delivery, String messageId,
+    private static void reject(AcknowledgableDelivery delivery, String requestId,
                                InvalidNotificationMessageException error) {
         log.error("Mensaje {} descartado (no se reencola): {}. Cuerpo: {}",
-                messageId, error.getMessage(), abbreviatedBody(delivery));
+                requestId, error.getMessage(), abbreviatedBody(delivery));
         delivery.nack(false);
     }
 
-    private static void requeue(AcknowledgableDelivery delivery, String messageId, Throwable error) {
-        log.error("Error al procesar el mensaje {}; se devuelve a la cola", messageId, error);
+    private static void requeue(AcknowledgableDelivery delivery, String requestId, Throwable error) {
+        log.error("Error al procesar el mensaje {}; se devuelve a la cola", requestId, error);
         delivery.nack(true);
+    }
+
+    private static void discardAfterRetry(AcknowledgableDelivery delivery, String requestId, Throwable error) {
+        log.error("Error al procesar el mensaje {} en su reentrega; se descarta (no se reencola)", requestId, error);
+        delivery.nack(false);
+    }
+
+    private static boolean isRedelivery(AcknowledgableDelivery delivery) {
+        Envelope envelope = delivery.getEnvelope();
+        return envelope != null && envelope.isRedeliver();
     }
 
     static String abbreviatedBody(AcknowledgableDelivery delivery) {
