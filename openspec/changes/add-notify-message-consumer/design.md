@@ -103,6 +103,13 @@ El servicio solo depende del puerto, así que se prueba con Mockito sin HTTP.
   - Mensajes: el consumidor (tarea 2.4) hace `contextWrite` con el `message-id` AMQP (o un UUID) para cada mensaje.
 *Alternativa:* structured logging de Spring Boot (ECS/Logstash en JSON). Descartada por el usuario: quiere un patrón legible también en archivo.
 
+### D13. Documentación OpenAPI con springdoc (como `pet`)
+- `org.springdoc:springdoc-openapi-starter-webflux-ui` (propiedad `springdoc.version` = 3.2.1, la de `pet`, variante WebFlux).
+- `config.OpenApiConfig`: título, descripción y `info.version` desde `BuildProperties` (o `desconocida` si no hay build-info), igual que `pet`.
+- `StatsController` anotado con `@Operation` y `@ApiResponse` (200 con `ConsumptionStatsResponse`, 404 y 503 con `ProblemDetail` en `application/problem+json`).
+- Un `OperationCustomizer` añade a todas las operaciones el parámetro de cabecera opcional `X-Request-Id` (D12), para que se vea y se pueda probar desde Swagger UI.
+- `/v3/api-docs` y `/swagger-ui.html` sin autenticación, como el resto de la API (fuera de alcance).
+
 ## Risks / Trade-offs
 - [Reactor RabbitMQ sin versiones desde 2023 y fuera del BOM de Spring Boot] → Versión fijada; el test de integración de consumo detecta incompatibilidades con `reactor-core`/`amqp-client` de Spring Boot 4. Si se rompe, la alternativa es `@RabbitListener` con `Mono`.
 - [Dos conexiones AMQP por instancia (la del consumidor reactivo y la de Spring para topología y health)] → Aceptable; el health refleja la disponibilidad del broker, no la del flujo de consumo, y el flujo registra sus propios fallos.

@@ -16,6 +16,7 @@ La aplicación `pet` publica mensajes `{id, description, detail}` en el exchange
 - Si RabbitMQ no está disponible al arrancar o se pierde la conexión, la aplicación sigue en marcha y el consumidor reintenta la conexión con espera creciente.
 - Añadir un servicio REST `GET /api/v1/stats` que devuelve las estadísticas de consumo que lleva el propio broker para el exchange y la cola configurados (mensajes publicados y enrutados en el exchange; mensajes en cola, listos, sin confirmar, consumidores, entregados, confirmados, reentregados y sus tasas). Los datos se piden en cada llamada a la API HTTP de RabbitMQ Management (`http://localhost:15672` por defecto, mismas credenciales que AMQP). La aplicación no guarda contadores propios: los valores son los del broker, que se reinician cuando el broker se reinicia.
 - Si la API de management no responde o rechaza las credenciales, el servicio responde 503; si el exchange o la cola no existen, 404.
+- Documentar la API REST con OpenAPI (springdoc, como `pet`): `/v3/api-docs` y Swagger UI en `/swagger-ui.html`.
 - Añadir Spring Boot Actuator exponiendo por HTTP solo `health` (con el estado de cada componente, incluido RabbitMQ, sin detalles internos) e `info` (datos de Java, del sistema operativo y del build: nombre, artefacto, versión y fecha), con la misma configuración que `pet` más la información de build.
 - Configurar el log con Log4j2: mismo patrón legible en consola y en archivo rotado, con hilo, request id, clase y línea. El request id sale de la cabecera `X-Request-Id` (o se genera) en HTTP y del `message-id` en los mensajes consumidos.
 - Adoptar Semantic Versioning para la versión del componente (`pom.xml`): el build valida el formato y cada cambio entregado incrementa MAJOR/MINOR/PATCH según su impacto. Este cambio, primera funcionalidad, pasa de `0.0.1-SNAPSHOT` a `0.1.0-SNAPSHOT` (y se entrega como `0.1.0`).
@@ -27,7 +28,7 @@ Fuera de alcance: procesamiento real de la notificación (envío por email, etc.
 ### New Capabilities
 - `notification-message-consumption`: recepción de los mensajes de notificación publicados en RabbitMQ: de qué cola se leen, qué formato se espera, qué se hace con cada mensaje (por ahora, registrarlo en el log) y cómo se tratan los mensajes inválidos y la indisponibilidad del broker.
 
-- `broker-consumption-stats`: consulta por REST de las estadísticas que el broker mantiene para el exchange y la cola de notificaciones: qué datos se devuelven, de dónde salen y cómo se responde cuando el broker o los recursos no están disponibles.
+- `broker-consumption-stats`: consulta por REST de las estadísticas que el broker mantiene para el exchange y la cola de notificaciones: qué datos se devuelven, de dónde salen, cómo se responde cuando el broker o los recursos no están disponibles y su documentación OpenAPI.
 
 - `service-monitoring`: endpoints operativos del servicio (salud e información, incluida la versión del componente), la política de versionado semántico de esa versión y el formato del log con request id.
 
