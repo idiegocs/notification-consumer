@@ -1,0 +1,22 @@
+{
+    "arguments": {},
+    "auto_delete": false,
+    "durable": true,
+    "incoming": [],
+    "internal": false,
+    "message_stats": {
+        "publish_in": 5,
+        "publish_in_details": {
+            "rate": 0.0
+        },
+        "publish_out": 5,
+        "publish_out_details": {
+            "rate": 0.0
+        }
+    },
+    "name": "notify.exchange",
+    "outgoing": [],
+    "type": "direct",
+    "user_who_performed_action": "guest",
+    "vhost": "/"
+}

@@ -33,5 +33,6 @@ build/
 .vscode/
 
 ### Logs ###
+logs/
 *.log
 LOG_FILE_IS_UNDEFINED

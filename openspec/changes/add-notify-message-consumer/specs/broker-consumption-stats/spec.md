@@ -57,3 +57,15 @@ Un fallo al consultar las estadísticas MUST NOT afectar al consumo de mensajes 
 #### Scenario: Management caído y AMQP disponible
 - **WHEN** la API de management no responde pero la conexión AMQP sí funciona
 - **THEN** `GET /api/v1/stats` responde 503 y los mensajes de la cola se siguen consumiendo y registrando
+
+### Requirement: Documentación OpenAPI
+El sistema SHALL publicar la descripción OpenAPI 3 de su API REST en `GET /v3/api-docs` y una interfaz Swagger UI en `/swagger-ui.html`. El documento MUST incluir la versión del componente y describir `GET /api/v1/stats` con sus respuestas 200, 404 y 503, y la cabecera opcional `X-Request-Id`.
+
+#### Scenario: Documento OpenAPI
+- **WHEN** un cliente hace `GET /v3/api-docs`
+- **THEN** la respuesta es 200 con un documento OpenAPI 3 cuya `info.version` es la versión del componente
+- **AND** describe `GET /api/v1/stats` con las respuestas 200, 404 y 503 y el parámetro de cabecera `X-Request-Id`
+
+#### Scenario: Swagger UI
+- **WHEN** un usuario abre `/swagger-ui.html` en el navegador
+- **THEN** se muestra Swagger UI con la API del servicio

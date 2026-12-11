@@ -1,3 +1,59 @@
 spring:
   application:
     name: notification-consumer
+  # RabbitMQ: el contenedor `rabbitmq` que ya corre en la máquina, el mismo que usa pet.
+  # Otro usuario se pasa con RABBITMQ_USERNAME / RABBITMQ_PASSWORD.
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    # Sin esto el cliente espera hasta 60 s a un broker que no responde
+    connection-timeout: 5s
+
+  # Único cliente HTTP de la aplicación: la API de management de RabbitMQ.
+  # Sin timeouts, una API que no responde dejaría colgado GET /api/v1/stats.
+  http:
+    clients:
+      connect-timeout: 5s
+      read-timeout: 5s
+
+# Log4j2 (src/main/resources/log4j2.xml): carpeta del archivo de log
+logging:
+  file:
+    path: ${LOG_PATH:logs}
+
+# 8081 para poder correr a la vez que pet (8080) en la misma máquina
+server:
+  port: ${SERVER_PORT:8081}
+
+notification:
+  # Origen de los mensajes (MessagingProperties). Deben coincidir con pet.messaging.*:
+  # la aplicación declara el mismo exchange (direct), cola y binding si no existen.
+  messaging:
+    exchange: notify.exchange
+    queue: notify.messages
+    routing-key: notify.message
+  # API HTTP de RabbitMQ Management (ManagementProperties), de la que salen las
+  # estadísticas de GET /api/v1/stats. Mismas credenciales que AMQP por defecto.
+  management:
+    url: ${RABBITMQ_MANAGEMENT_URL:http://localhost:15672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      # Estado de cada componente (rabbit...), sin sus detalles internos
+      show-components: always
+  info:
+    # El de Spring Boot publica jvm, vendor, runtime...; JavaVersionInfoContributor
+    # publica solo la versión de Java
+    java:
+      enabled: false
+    os:
+      enabled: true
