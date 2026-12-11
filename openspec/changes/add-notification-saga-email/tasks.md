@@ -25,7 +25,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
   - si un paso falla, los siguientes no se ejecutan y el error es `NotificationStepException` con el nombre del paso;
   - el log tiene una línea por paso con el resultado, la duración y el request id (`OutputCaptureExtension`);
   - sin pasos opcionales, solo se ejecuta el log.
-- [ ] 2.3 Verificar con test de contexto (sin broker, con el email desactivado) que el `NotificationService` inyectado en el consumidor es `NotificationSaga` y que solo contiene `LogNotificationStep`. Comprobar también que `./mvnw verify` sigue en verde, con los IT de consumo sin cambios.
+- [x] 2.3 Verificar con test de contexto (sin broker, con el email desactivado) que el `NotificationService` inyectado en el consumidor es `NotificationSaga` y que solo contiene `LogNotificationStep`. Comprobar también que `./mvnw verify` sigue en verde, con los IT de consumo sin cambios.
 
 ## 3. Envío de email (spec `notification-email`)
 
