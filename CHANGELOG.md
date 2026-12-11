@@ -24,6 +24,17 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
 
 ### Added
 
+- `GET /api/v1/stats`: estadísticas de consumo que el broker mantiene para el exchange
+  (`notify.exchange`) y la cola (`notify.messages`) configurados, obtenidas en cada
+  llamada de la API HTTP de RabbitMQ Management.
+  - `exchange`: `name`, `type`, `publishedIn`, `publishedOut`, `publishInRate`, `publishOutRate`.
+  - `queue`: `name`, `messages`, `messagesReady`, `messagesUnacknowledged`, `consumers`,
+    `delivered`, `acknowledged`, `redelivered`, `deliverRate`, `ackRate`.
+  - `collectedAt`: instante (UTC) de la consulta.
+  - Errores en `application/problem+json`: 404 si el exchange o la cola no existen y 503
+    si la API de management no responde, no es accesible o rechaza las credenciales.
+  - Configuración: `notification.management.url` (`RABBITMQ_MANAGEMENT_URL`, por defecto
+    `http://localhost:15672`) y las credenciales de AMQP; timeouts de 5 s.
 - Spring Boot Actuator, con solo dos endpoints expuestos por HTTP:
   - `GET /actuator/health`: estado global y de cada componente, incluido RabbitMQ
     (`rabbit`), sin detalles internos. Responde 503 si algún componente está `DOWN`.
@@ -41,3 +52,9 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
   - Request id por petición HTTP: se toma la cabecera `X-Request-Id` si es válida
     (1 a 64 caracteres de `[A-Za-z0-9._-]`) o se genera un UUID, se devuelve en la
     respuesta y aparece en todo el log de la petición aunque cambie de hilo.
+
+### Notes
+
+- `GET /api/v1/stats` necesita el plugin `rabbitmq_management` en el broker y un usuario
+  con tag `monitoring` o `administrator`. Los contadores son del broker: incluyen a todos
+  los productores y consumidores y se reinician cuando el broker se reinicia.
