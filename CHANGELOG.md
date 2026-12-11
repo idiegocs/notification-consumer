@@ -22,6 +22,81 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+### Added
+
+- Procesamiento de cada notificación como una saga de pasos que se ejecutan en orden,
+  uno detrás de otro. El mensaje solo se confirma (ACK) cuando terminan todos.
+  - Pasos: `log` (el registro en el log que ya existía) y `email` (nuevo).
+  - Si un paso falla, no se ejecutan los siguientes y se aplica la misma política que
+    antes: el mensaje se reencola una vez y, si vuelve a fallar en la reentrega, se
+    descarta.
+  - Cada paso deja una línea en el log con su resultado y su duración, con el request id
+    del mensaje: `Paso email de la notificación a1 completado en 812 ms`.
+  - Al arrancar, el log indica los pasos activos:
+    `Procesamiento de notificaciones con los pasos: [log, email]`.
+- Paso `email`: envía un email de texto por cada notificación a los destinatarios
+  configurados, por SMTP (Gmail por defecto).
+  - Asunto: prefijo y `description` (`[RB-DC] Alta`). Cuerpo: `id`, `description` y
+    `detail` como JSON indentado. Cabecera `X-Notification-Id` con el `id`.
+  - Un único email con todos los destinatarios. El log indica a cuántos se envió, no
+    sus direcciones.
+  - Si el envío falla, se reintenta hasta 2 veces con espera creciente (1 s, máximo
+    5 s); después el paso falla. Cada intento termina en 15 s como máximo, y cada
+    operación con el servidor SMTP en 5 s.
+  - La cabecera `X-Notification-Id` solo se añade si el `id` es un identificador seguro
+    (1 a 64 caracteres de `[A-Za-z0-9._-]`); el log de los pasos muestra `(id no válido)`
+    en lugar de un `id` que no lo es.
+  - Configuración por variables de entorno (las credenciales nunca van en el repositorio):
+
+    | Variable | Por defecto | Uso |
+    |---|---|---|
+    | `NOTIFICATION_EMAIL_ENABLED` | `true` | `false` desactiva el paso (no exige ni usa configuración de correo) |
+    | `NOTIFICATION_EMAIL_TO` | | Destinatarios, separados por comas (obligatorio) |
+    | `NOTIFICATION_EMAIL_FROM` | `MAIL_USERNAME` | Dirección del remitente (admite `Nombre <dirección>`) |
+    | `NOTIFICATION_EMAIL_FROM_NAME` | `Notificaciones RB-DC` | Nombre visible del remitente |
+    | `NOTIFICATION_EMAIL_SUBJECT_PREFIX` | `[RB-DC]` | Texto delante de la descripción en el asunto |
+    | `MAIL_HOST` / `MAIL_PORT` | `smtp.gmail.com` / `587` | Servidor SMTP |
+    | `MAIL_USERNAME` / `MAIL_PASSWORD` | | Cuenta SMTP |
+    | `MAIL_SMTP_AUTH` / `MAIL_STARTTLS` | `true` / `true` | Autenticación y STARTTLS (obligatorio: sin él no se envía) |
+    | `MAIL_TIMEOUT_MS` | `5000` | Timeouts de conexión, lectura y escritura |
+    | `MAIL_HEALTH_ENABLED` | `false` | Componente `mail` en `/actuator/health` |
+
+  - Gmail: `MAIL_USERNAME` es la dirección completa y `MAIL_PASSWORD` una contraseña de
+    aplicación (requiere la verificación en dos pasos;
+    https://myaccount.google.com/apppasswords), no la contraseña de la cuenta.
+  - Servidor de pruebas local, sin enviar correos reales: Mailpit
+    (`docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit`) con
+    `MAIL_HOST=localhost`, `MAIL_PORT=1025`, `MAIL_SMTP_AUTH=false` y `MAIL_STARTTLS=false`;
+    los correos se ven en http://localhost:8025.
+  - Validación al arrancar: con el email activado, la aplicación no arranca si no hay
+    destinatarios, si no hay remitente (`NOTIFICATION_EMAIL_FROM` ni `MAIL_USERNAME`) o
+    si alguna dirección no es válida. El error nombra la propiedad y la variable que hay
+    que corregir, nunca la contraseña.
+
+### Changed
+
+- **Configuración obligatoria al actualizar:** el email está activado por defecto, así
+  que hay que definir `NOTIFICATION_EMAIL_TO` y la cuenta SMTP (`MAIL_USERNAME`,
+  `MAIL_PASSWORD`), o `NOTIFICATION_EMAIL_ENABLED=false` para mantener el
+  comportamiento de 0.1.0.
+- La línea `Notificación recibida …` del log la escribe ahora
+  `c.d.n.s.s.LogNotificationStep` (antes `c.d.n.s.LoggingNotificationService`).
+
+### Notes
+
+- El componente `mail` de `/actuator/health` está desactivado por defecto: con Gmail,
+  cada consulta abriría una sesión SMTP autenticada, y un servidor de correo caído
+  pondría el servicio en `DOWN` aunque siga consumiendo.
+- Posibles emails duplicados: si el email se envía pero el ACK no llega al broker
+  (caída de la conexión o de la aplicación entre ambos), el mensaje se vuelve a
+  procesar. La cabecera `X-Notification-Id` permite detectarlos.
+- Si el envío falla en todos los intentos y también en la reentrega, la notificación
+  se descarta sin email (sigue sin haber DLX).
+- Gmail limita los envíos (unos 500 al día en una cuenta personal). Para más volumen,
+  basta con apuntar las variables `MAIL_*` a otro proveedor SMTP.
+
 ## [0.1.0] - 2026-12-11
 
 Primera versión.
