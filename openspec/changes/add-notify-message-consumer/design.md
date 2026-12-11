@@ -42,19 +42,31 @@ Consumo con ack manual (`consumeManualAck`). Si el cuerpo no se puede convertir 
 ### D5. Puerto `NotificationHandler` + implementación `LoggingNotificationHandler`
 `NotificationHandler.handle(InboundMessage)` devuelve `Mono<Void>`. El consumidor (`rabbit.ReactiveNotificationConsumer`) solo adapta `Delivery` → `InboundMessage`, llama al handler y hace ack al completar el `Mono`. La implementación inicial hace `log.info("Notificación recibida id={} description={} detail={}", …)` con `detail` serializado como JSON compacto. Sustituir el log por procesamiento real es cambiar la implementación.
 
-### D6. Estadísticas: cliente de la API de management con `WebClient`
-- `stats.RabbitManagementClient` usa un `WebClient` construido desde el `WebClient.Builder` autoconfigurado (`spring-boot-starter-webclient`) y devuelve `Mono`, con `baseUrl = notification.management.url` y autenticación básica (`notification.management.username/password`, por defecto las mismas variables `RABBITMQ_USERNAME/PASSWORD`).
+### D6. Estadísticas: estructura por capas y cliente de la API de management con `WebClient`
+Mismas capas que `pet` (petición del usuario):
+
+| Paquete | Contenido |
+|---|---|
+| `controller` | `StatsController` (`GET /api/v1/stats`) |
+| `service` | `ConsumptionStatsService`: compone la respuesta a partir del puerto |
+| `dto` | respuesta pública: `ConsumptionStatsResponse`, `ExchangeStatsResponse`, `QueueStatsResponse` |
+| `exception` | `ApiExceptionHandler` (`@RestControllerAdvice`, `ProblemDetail`) |
+| `management` | puerto `BrokerStatsClient` (devuelve `Mono<ExchangeStats>` / `Mono<QueueStats>`, modelos del broker), sus excepciones `BrokerResourceNotFoundException` y `BrokerStatsUnavailableException`, y `ManagementProperties` + `ManagementConfig` |
+| `management/rabbit` | adaptador `RabbitManagementClient` (`WebClient`) y los records que mapean el JSON de la API (snake_case) |
+
+El servicio solo depende del puerto, así que se prueba con Mockito sin HTTP.
+- `management.rabbit.RabbitManagementClient` usa un `WebClient` construido desde el `WebClient.Builder` autoconfigurado (`spring-boot-starter-webclient`) y devuelve `Mono`, con `baseUrl = notification.management.url` y autenticación básica (`notification.management.username/password`, por defecto las mismas variables `RABBITMQ_USERNAME/PASSWORD`).
 - Endpoints: `GET /api/exchanges/{vhost}/{name}` y `GET /api/queues/{vhost}/{name}`; el vhost sale de `spring.rabbitmq.virtual-host` (por defecto `/`) y se pasa como variable de URI para que se codifique como `%2F`.
-- Se mapean a records internos tolerantes (`message_stats` y sus `*_details` pueden faltar → 0), y el servicio `ConsumptionStatsService` compone la respuesta pública `ConsumptionStats(exchange, queue, collectedAt)`. Los nombres JSON públicos (camelCase) quedan desacoplados de los del broker (snake_case).
+- Se mapean a records internos tolerantes (`message_stats` y sus `*_details` pueden faltar → 0), y el servicio `ConsumptionStatsService` compone la respuesta pública `ConsumptionStatsResponse(exchange, queue, collectedAt)`. Los nombres JSON públicos (camelCase) quedan desacoplados de los del broker (snake_case).
 - `delivered` = `deliver_get` (incluye entregas por push y `basic.get`), `deliverRate` = `deliver_get_details.rate`.
 - Timeouts con `spring.http.clients.connect-timeout` y `read-timeout` = 5s (es el único cliente HTTP de la app).
 - Las dos llamadas se hacen en paralelo con `Mono.zip`: sin bloqueo, no cuesta nada.
 *Alternativa:* `Hop` (cliente Java de la API de management) o `RabbitAdmin.getQueueInfo` por AMQP. Descartadas: Hop añade dependencia para dos GET; AMQP solo da profundidad y consumidores, no estadísticas del exchange.
 
 ### D7. Errores del endpoint con `ProblemDetail`
-`@RestControllerAdvice` en el paquete `stats` (WebFlux):
-- 404 del broker → excepción `StatsResourceNotFoundException(tipo, nombre)` → 404 con `detail` "No existe la cola 'notify.messages' en el broker".
-- `WebClientRequestException` (timeout/conexión), 401/403, 5xx → `StatsUnavailableException` → 503 con texto genérico; la causa se registra en log (WARN) con la URL, nunca en la respuesta.
+`exception.ApiExceptionHandler` (`@RestControllerAdvice`, WebFlux):
+- 404 del broker → `BrokerResourceNotFoundException(tipo, nombre)` → 404 con `detail` "No existe la cola 'notify.messages' en el broker".
+- `WebClientRequestException` (timeout/conexión), 401/403, 5xx → `BrokerStatsUnavailableException` → 503 con texto genérico; la causa se registra en log (WARN) con la URL, nunca en la respuesta.
 
 ### D8. Actuator como en `pet`
 `management.endpoints.web.exposure.include: health,info`, `management.endpoint.health.show-components: always` (sin `show-details`), `management.info.os.enabled`. De Java solo se publica la versión (`java.version`, p. ej. `25.0.1`) con un `InfoContributor` propio en lugar del de Spring Boot (`management.info.java.enabled: false`), que añade jvm, vendor y runtime: el dato relevante de `info` es la versión del componente (`build.version`). El health indicator `rabbit` lo aporta Spring Boot al tener `spring-boot-starter-rabbitmq` (D11), sobre su propia conexión al mismo broker. El fallo de `/api/v1/stats` no afecta al health (no se añade indicador de management: un plugin caído no debe marcar el servicio como DOWN).
@@ -66,7 +78,7 @@ Consumo con ack manual (`consumeManualAck`). Si el cuerpo no se puede convertir 
 - La regla de incremento se documenta en un `CHANGELOG.md` (formato Keep a Changelog) con la entrada `0.1.0`.
 
 ### D10. Estrategia de tests: mayoría unitarios con Mockito, integración mínima y separada
-- **Unitarios (`*Test`, surefire, `./mvnw test`)**: sin Docker ni broker. Mockito para colaboradores (`Receiver` de Reactor RabbitMQ, `AcknowledgableDelivery`, `RabbitAdmin`, `NotificationHandler`, `RabbitManagementClient`, `ConsumptionStatsService`), `StepVerifier` (`reactor-test`, con tiempo virtual para los reintentos), `@WebFluxTest` + `WebTestClient` + `@MockitoBean` para el controlador, `WebClient` con un `ExchangeFunction` simulado para el cliente HTTP, `ApplicationContextRunner` para validar propiedades y `OutputCaptureExtension` para el log. La conversión usa el `JsonMapper` real con cuerpos como los de `pet`.
+- **Unitarios (`*Test`, surefire, `./mvnw test`)**: sin Docker ni broker. Mockito para colaboradores (`Receiver` de Reactor RabbitMQ, `AcknowledgableDelivery`, `RabbitAdmin`, `NotificationHandler`, `BrokerStatsClient`, `ConsumptionStatsService`), `StepVerifier` (`reactor-test`, con tiempo virtual para los reintentos), `@WebFluxTest` + `WebTestClient` + `@MockitoBean` para el controlador, `WebClient` con un `ExchangeFunction` simulado para el cliente HTTP, `ApplicationContextRunner` para validar propiedades y `OutputCaptureExtension` para el log. La conversión usa el `JsonMapper` real con cuerpos como los de `pet`.
 - **Integración (`*IT`, failsafe, `./mvnw verify`)**: Testcontainers `rabbitmq:4-management`, solo para lo que exige un broker real: topología compatible con `pet`, consumo extremo a extremo con rechazo sin reencolar, estadísticas contra la API de management real y health de Actuator.
 - Ningún test unitario puede conectar con el RabbitMQ de desarrollo (`localhost:5672`), porque consumiría los mensajes reales de `notify.messages`. Los tests unitarios que levantan contexto Spring fijan `spring.rabbitmq.port` y `notification.management.url` a un puerto cerrado.
 *Alternativa:* todo con Testcontainers. Descartada por el usuario: `./mvnw test` debe ser rápido y no depender de Docker.
