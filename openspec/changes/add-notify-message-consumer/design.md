@@ -91,6 +91,18 @@ El servicio solo depende del puerto, así que se prueba con Mockito sin HTTP.
 - Broker no disponible o conexión perdida: el flujo completo se reintenta con `retryWhen(Retry.backoff(∞, 1 s).maxBackoff(30 s))`, registrando cada fallo en WARN. La aplicación arranca igualmente.
 *Alternativas:* `@RabbitListener` devolviendo `Mono` (descartada por el usuario: quiere consumo reactivo de extremo a extremo); declarar la topología con `Sender.declare*` de Reactor RabbitMQ (descartada: duplicaría la definición de la tarea 2.2).
 
+### D12. Logging con Log4j2, patrón legible y request id
+- Log4j2 en lugar de Logback: se excluye `spring-boot-starter-logging` de `spring-boot-starter` y se añade `spring-boot-starter-log4j2`. El código sigue usando SLF4J (`@Slf4j` de Lombok).
+- `log4j2-spring.xml` con dos appenders y el mismo `PatternLayout` (petición del usuario: patrón legible en ambos, sin JSON):
+  `%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%t] [%X{requestId}] %c{1.}:%L - %m%n%ex`
+  En consola el nivel va coloreado (`%highlight`); el archivo no lleva códigos ANSI.
+- Archivo `${LOG_PATH}/notification-consumer.log` (`logging.file.path`, por defecto `logs`), `RollingFile` diario y por tamaño (10 MB), conservando 7 archivos comprimidos. `logs/` se ignora en git.
+- `%L` (línea) exige calcular la ubicación de cada llamada; el coste es aceptable para el volumen de este servicio y se pidió expresamente.
+- Request id en MDC con la clave `requestId`, propagado por el contexto de Reactor: `io.micrometer:context-propagation` + `spring.reactor.context-propagation: auto` (activa `Hooks.enableAutomaticContextPropagation()`) y un `Slf4jThreadLocalAccessor` registrado para `requestId`. Así el valor sigue en el MDC aunque la cadena cambie de hilo.
+  - HTTP: `RequestIdWebFilter` (primer `WebFilter`) toma `X-Request-Id` si es válido o genera un UUID, lo añade a la respuesta y lo escribe en el contexto de Reactor.
+  - Mensajes: el consumidor (tarea 2.4) hace `contextWrite` con el `message-id` AMQP (o un UUID) para cada mensaje.
+*Alternativa:* structured logging de Spring Boot (ECS/Logstash en JSON). Descartada por el usuario: quiere un patrón legible también en archivo.
+
 ## Risks / Trade-offs
 - [Reactor RabbitMQ sin versiones desde 2023 y fuera del BOM de Spring Boot] → Versión fijada; el test de integración de consumo detecta incompatibilidades con `reactor-core`/`amqp-client` de Spring Boot 4. Si se rompe, la alternativa es `@RabbitListener` con `Mono`.
 - [Dos conexiones AMQP por instancia (la del consumidor reactivo y la de Spring para topología y health)] → Aceptable; el health refleja la disponibilidad del broker, no la del flujo de consumo, y el flujo registra sus propios fallos.
@@ -102,6 +114,7 @@ El servicio solo depende del puerto, así que se prueba con Mockito sin HTTP.
 - [Plugin de management deshabilitado en otros entornos] → El endpoint responde 503 y el consumo sigue funcionando (requisito de independencia).
 - [`/api/v1/stats` sin autenticación] → Fuera de alcance; solo uso local.
 - [Jackson 3 y propiedades desconocidas] → Test explícito con campo extra.
+- [Request id perdido en logs fuera de la cadena reactiva (Netty, arranque, hilos propios)] → Campo vacío en esas líneas; test que cambia de hilo dentro de la petición y comprueba el id.
 - [Ack manual mal gestionado → mensajes sin confirmar bloqueados en la cola] → Tests unitarios que verifican `ack`/`nack` de cada caso y test de integración que comprueba la cola vacía.
 
 ## Migration Plan
