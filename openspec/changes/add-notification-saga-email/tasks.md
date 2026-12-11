@@ -4,7 +4,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
 
 ## 1. Dependencias y configuración base
 
-- [ ] 1.1 En `pom.xml`:
+- [x] 1.1 En `pom.xml`:
   - añadir `spring-boot-starter-mail`, y de test `com.icegreen:greenmail-junit5` (versión 2.x, compatible con Jakarta Mail, en la propiedad `greenmail.version`);
   - pasar la versión a `0.2.0-SNAPSHOT` si no lo está.
   - Verificar con `./mvnw -q dependency:resolve` sin errores y `./mvnw test` en verde.
