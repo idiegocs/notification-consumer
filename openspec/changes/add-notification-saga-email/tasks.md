@@ -63,8 +63,8 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
 
 ## 4. Verificación integrada
 
-- [ ] 4.1 Ejecutar `./mvnw test`, que no necesita Docker, y `./mvnw verify` completo. Verificar que todos los tests pasan y que ninguno envía correo real (sin variables `MAIL_*` definidas en el entorno del build).
-- [ ] 4.2 Prueba manual con Mailpit: arrancar Mailpit (D9) y el servicio con `MAIL_HOST=localhost`, `MAIL_PORT=1025`, `MAIL_SMTP_AUTH=false`, `MAIL_STARTTLS=false` y `NOTIFICATION_EMAIL_TO=prueba@local`.
+- [x] 4.1 Ejecutar `./mvnw test`, que no necesita Docker, y `./mvnw verify` completo. Verificar que todos los tests pasan y que ninguno envía correo real (sin variables `MAIL_*` definidas en el entorno del build).
+- [x] 4.2 Prueba manual con Mailpit: arrancar Mailpit (D9) y el servicio con `MAIL_HOST=localhost`, `MAIL_PORT=1025`, `MAIL_SMTP_AUTH=false`, `MAIL_STARTTLS=false` y `NOTIFICATION_EMAIL_TO=prueba@local`.
   - Enviar un `POST` a `pet` en `/api/v1/messages` y comprobar en http://localhost:8025 el email recibido.
   - En el log deben aparecer los pasos `log` y `email` y el ACK.
 - [x] 4.3 Prueba manual con Gmail: con `MAIL_USERNAME`, `MAIL_PASSWORD` (contraseña de aplicación) y `NOTIFICATION_EMAIL_TO` definidos por el usuario, enviar un mensaje desde `pet` y que el usuario confirme que recibe el email en su buzón.
