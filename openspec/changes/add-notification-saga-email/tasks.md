@@ -17,7 +17,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
 
 ## 2. Saga de pasos (spec `notification-processing`)
 
-- [ ] 2.1 Crear `service.step.NotificationStep` y `LogNotificationStep` (`@Order(100)`), con el mismo log que `LoggingNotificationService`, que se elimina.
+- [x] 2.1 Crear `service.step.NotificationStep` y `LogNotificationStep` (`@Order(100)`), con el mismo log que `LoggingNotificationService`. Hasta la 2.2, `LoggingNotificationService` delega en el paso; en la 2.2 se elimina y lo sustituye la saga.
   - Mover su test a `LogNotificationStepTest`.
   - Verificar con `./mvnw test` que el log del mensaje no cambia; `ReactiveNotificationConsumerTest` sigue comprobando `Notificación recibida` y el ACK.
 - [ ] 2.2 Crear `service.NotificationSaga implements NotificationService` y `NotificationStepException` (D2). Verificar con tests unitarios de Mockito y StepVerifier:

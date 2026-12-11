@@ -45,7 +45,7 @@ class NotificationConsumptionIT extends AbstractNotificationConsumptionIT {
         publishLikePet("it-1", petMessage("it-1"));
 
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(output.getOut())
-                .contains("[it-1] c.d.n.s.LoggingNotificationService")
+                .contains("[it-1] c.d.n.s.s.LogNotificationStep")
                 .contains("Notificación recibida id=it-1 description=Alta de mascota detail={\"petId\":7}")
                 .contains("ACK enviado al broker para el mensaje it-1"));
         assertThat(output.getOut()).doesNotContain("PRECONDITION_FAILED");

@@ -5,6 +5,7 @@ import com.dc.notification_consumer.logging.RequestIdContext;
 import com.dc.notification_consumer.messaging.JsonNotificationMessageConverter;
 import com.dc.notification_consumer.model.NotificationMessage;
 import com.dc.notification_consumer.service.LoggingNotificationService;
+import com.dc.notification_consumer.service.step.LogNotificationStep;
 import com.dc.notification_consumer.service.NotificationService;
 import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Envelope;
@@ -174,10 +175,10 @@ class ReactiveNotificationConsumerTest {
         AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
         deliver(delivery);
 
-        consumeAll(consumer(new LoggingNotificationService()), delivery);
+        consumeAll(consumer(new LoggingNotificationService(new LogNotificationStep())), delivery);
 
         String out = output.getOut();
-        int received = out.indexOf("[a1] c.d.n.s.LoggingNotificationService");
+        int received = out.indexOf("[a1] c.d.n.s.s.LogNotificationStep");
         int acked = out.indexOf("[a1] c.d.n.m.r.ReactiveNotificationConsumer");
         assertThat(received).as("línea del mensaje con request id").isNotNegative();
         assertThat(acked).as("línea del ACK con request id").isGreaterThan(received);
