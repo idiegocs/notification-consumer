@@ -22,3 +22,20 @@ notification:
     exchange: notify.exchange
     queue: notify.messages
     routing-key: notify.message
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      # Estado de cada componente (rabbit...), sin sus detalles internos
+      show-components: always
+  info:
+    # El de Spring Boot publica jvm, vendor, runtime...; JavaVersionInfoContributor
+    # publica solo la versión de Java
+    java:
+      enabled: false
+    os:
+      enabled: true

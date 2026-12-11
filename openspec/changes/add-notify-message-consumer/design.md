@@ -57,7 +57,7 @@ Consumo con ack manual (`consumeManualAck`). Si el cuerpo no se puede convertir 
 - `WebClientRequestException` (timeout/conexión), 401/403, 5xx → `StatsUnavailableException` → 503 con texto genérico; la causa se registra en log (WARN) con la URL, nunca en la respuesta.
 
 ### D8. Actuator como en `pet`
-`management.endpoints.web.exposure.include: health,info`, `management.endpoint.health.show-components: always` (sin `show-details`), `management.info.java.enabled` y `os.enabled`. El health indicator `rabbit` lo aporta Spring Boot al tener `spring-boot-starter-rabbitmq` (D11), sobre su propia conexión al mismo broker. El fallo de `/api/v1/stats` no afecta al health (no se añade indicador de management: un plugin caído no debe marcar el servicio como DOWN).
+`management.endpoints.web.exposure.include: health,info`, `management.endpoint.health.show-components: always` (sin `show-details`), `management.info.os.enabled`. De Java solo se publica la versión (`java.version`, p. ej. `25.0.1`) con un `InfoContributor` propio en lugar del de Spring Boot (`management.info.java.enabled: false`), que añade jvm, vendor y runtime: el dato relevante de `info` es la versión del componente (`build.version`). El health indicator `rabbit` lo aporta Spring Boot al tener `spring-boot-starter-rabbitmq` (D11), sobre su propia conexión al mismo broker. El fallo de `/api/v1/stats` no afecta al health (no se añade indicador de management: un plugin caído no debe marcar el servicio como DOWN).
 
 ### D9. Versión y build-info
 - `spring-boot-maven-plugin` con goal `build-info` → `META-INF/build-info.properties` → sección `build` de `/actuator/info` (name, artifact, group, version, time). Se rellena `<name>` del pom (hoy vacío) con `notification-consumer`.
