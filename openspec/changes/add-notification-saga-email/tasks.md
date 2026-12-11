@@ -42,7 +42,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
   - cabecera `X-Notification-Id: a1`;
   - remitente con nombre visible, y `from` vacío sustituido por `spring.mail.username`;
   - varios destinatarios.
-- [ ] 3.3 Crear `client.EmailSender` y `client.mail.SmtpEmailSender` (D3, envío en `boundedElastic`). Verificar con un test contra GreenMail en memoria (sin Docker):
+- [x] 3.3 Crear `client.EmailSender` y `client.mail.SmtpEmailSender` (D3, envío en `boundedElastic`). Verificar con un test contra GreenMail en memoria (sin Docker):
   - llega un email con remitente, destinatarios, asunto, cuerpo UTF-8 con acentos y la cabecera `X-Notification-Id`;
   - con un servidor que rechaza la autenticación, el `Mono` termina con error.
 - [ ] 3.4 Crear `service.step.EmailNotificationStep` (`@Order(200)`, `@ConditionalOnBooleanProperty("notification.email.enabled")`) con los reintentos de D5. Verificar con tests unitarios (Mockito y `StepVerifier.withVirtualTime`):
