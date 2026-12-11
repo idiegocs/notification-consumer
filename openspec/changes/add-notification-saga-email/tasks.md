@@ -73,7 +73,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
 
 - [x] 5.1 Pasar la versión a `0.2.0` en `pom.xml` y cerrar el CHANGELOG como `[0.2.0] - <fecha>`. Verificar con `./mvnw -q validate` y que `build-info` muestra `0.2.0`.
 - [x] 5.2 Hacer la revisión con `/code-review` sobre el diff de la rama, corregir los hallazgos confirmados y volver a pasar `./mvnw verify`. Verificar que no quedan hallazgos abiertos.
-- [ ] 5.3 Subir la rama y redactar la descripción del PR (resumen, cambios por capability, cómo probar con Mailpit y Gmail, versión `0.2.0`). Verificar que enlaza a `openspec/changes/add-notification-saga-email/`. El PR se abre solo con confirmación explícita del usuario.
+- [x] 5.3 Subir la rama y redactar la descripción del PR (resumen, cambios por capability, cómo probar con Mailpit y Gmail, versión `0.2.0`). Verificar que enlaza a `openspec/changes/add-notification-saga-email/`. El PR se abre solo con confirmación explícita del usuario.
 
 ## Workflow follow-up
 
