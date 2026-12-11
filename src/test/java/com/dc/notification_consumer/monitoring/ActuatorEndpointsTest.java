@@ -9,6 +9,8 @@ import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTest
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 /**
  * Endpoints de Actuator sin broker: RabbitMQ apunta a un puerto cerrado, así
  * que el componente rabbit está DOWN y nunca se toca el broker de desarrollo.
@@ -41,6 +43,21 @@ class ActuatorEndpointsTest {
                 .jsonPath("$.java.vendor").doesNotExist()
                 .jsonPath("$.java.runtime").doesNotExist()
                 .jsonPath("$.os.name").exists();
+    }
+
+    /** La versión llega del pom vía surefire (project.version), no de build-info. */
+    @Test
+    void infoShowsTheComponentVersionFromThePom() {
+        String pomVersion = System.getProperty("project.version");
+        assertThat(pomVersion).as("project.version (surefire)").isNotBlank();
+
+        webTestClient.get().uri("/actuator/info").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.build.version").isEqualTo(pomVersion)
+                .jsonPath("$.build.artifact").isEqualTo("notification-consumer")
+                .jsonPath("$.build.name").isEqualTo("notification-consumer")
+                .jsonPath("$.build.time").exists();
     }
 
     @ParameterizedTest

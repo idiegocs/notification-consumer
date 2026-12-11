@@ -127,6 +127,16 @@
 				</executions>
 			</plugin>
 			<plugin>
+				<!-- Los tests comparan /actuator/info con la versión real del pom -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<systemPropertyVariables>
+						<project.version>${project.version}</project.version>
+					</systemPropertyVariables>
+				</configuration>
+			</plugin>
+			<plugin>
 				<!-- Tests de integración (*IT, con Testcontainers): solo en ./mvnw verify.
 				     ./mvnw test ejecuta únicamente los unitarios (*Test, *Tests), sin Docker. -->
 				<groupId>org.apache.maven.plugins</groupId>
