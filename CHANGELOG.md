@@ -22,6 +22,10 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
+Primera versión.
+
 ### Added
 
 - Consumidor de la cola `notify.messages` (exchange `notify.exchange`, routing key
