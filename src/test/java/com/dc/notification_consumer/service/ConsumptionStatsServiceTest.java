@@ -2,11 +2,9 @@ package com.dc.notification_consumer.service;
 
 import com.dc.notification_consumer.client.BrokerStatsClient;
 import com.dc.notification_consumer.config.MessagingProperties;
-import com.dc.notification_consumer.dto.ConsumptionStatsResponse;
-import com.dc.notification_consumer.dto.ExchangeStatsResponse;
-import com.dc.notification_consumer.dto.QueueStatsResponse;
 import com.dc.notification_consumer.exception.BrokerResourceNotFoundException;
 import com.dc.notification_consumer.exception.BrokerStatsUnavailableException;
+import com.dc.notification_consumer.model.ConsumptionStats;
 import com.dc.notification_consumer.model.ExchangeStats;
 import com.dc.notification_consumer.model.QueueStats;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,15 +44,12 @@ class ConsumptionStatsServiceTest {
     }
 
     @Test
-    void mapsBrokerStatsFieldByField() {
+    void combinesBothStatsWithTheQueryInstant() {
         when(brokerStatsClient.exchangeStats("notify.exchange")).thenReturn(Mono.just(EXCHANGE));
         when(brokerStatsClient.queueStats("notify.messages")).thenReturn(Mono.just(QUEUE));
 
         StepVerifier.create(service.stats())
-                .expectNext(new ConsumptionStatsResponse(
-                        new ExchangeStatsResponse("notify.exchange", "direct", 5, 4, 1.5, 1.25),
-                        new QueueStatsResponse("notify.messages", 7, 5, 2, 1, 6, 3, 1, 0.5, 0.25),
-                        NOW))
+                .expectNext(new ConsumptionStats(EXCHANGE, QUEUE, NOW))
                 .verifyComplete();
     }
 

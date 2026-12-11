@@ -2,11 +2,7 @@ package com.dc.notification_consumer.service;
 
 import com.dc.notification_consumer.client.BrokerStatsClient;
 import com.dc.notification_consumer.config.MessagingProperties;
-import com.dc.notification_consumer.dto.ConsumptionStatsResponse;
-import com.dc.notification_consumer.dto.ExchangeStatsResponse;
-import com.dc.notification_consumer.dto.QueueStatsResponse;
-import com.dc.notification_consumer.model.ExchangeStats;
-import com.dc.notification_consumer.model.QueueStats;
+import com.dc.notification_consumer.model.ConsumptionStats;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -29,25 +25,13 @@ public class ConsumptionStatsService {
     private final MessagingProperties messagingProperties;
     private final Clock clock;
 
-    public Mono<ConsumptionStatsResponse> stats() {
+    public Mono<ConsumptionStats> stats() {
         return Mono.defer(() -> {
             log.info("Consultando estadísticas del exchange {} y la cola {}",
                     messagingProperties.exchange(), messagingProperties.queue());
             return Mono.zip(
                     brokerStatsClient.exchangeStats(messagingProperties.exchange()),
                     brokerStatsClient.queueStats(messagingProperties.queue()));
-        }).map(stats -> new ConsumptionStatsResponse(
-                toResponse(stats.getT1()), toResponse(stats.getT2()), clock.instant()));
-    }
-
-    private static ExchangeStatsResponse toResponse(ExchangeStats stats) {
-        return new ExchangeStatsResponse(stats.name(), stats.type(), stats.publishedIn(), stats.publishedOut(),
-                stats.publishInRate(), stats.publishOutRate());
-    }
-
-    private static QueueStatsResponse toResponse(QueueStats stats) {
-        return new QueueStatsResponse(stats.name(), stats.messages(), stats.messagesReady(),
-                stats.messagesUnacknowledged(), stats.consumers(), stats.delivered(), stats.acknowledged(),
-                stats.redelivered(), stats.deliverRate(), stats.ackRate());
+        }).map(stats -> new ConsumptionStats(stats.getT1(), stats.getT2(), clock.instant()));
     }
 }

@@ -1,6 +1,7 @@
 package com.dc.notification_consumer.controller;
 
 import com.dc.notification_consumer.dto.ConsumptionStatsResponse;
+import com.dc.notification_consumer.mapper.ConsumptionStatsMapper;
 import com.dc.notification_consumer.service.ConsumptionStatsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -24,6 +25,7 @@ import reactor.core.publisher.Mono;
 public class StatsController {
 
     private final ConsumptionStatsService consumptionStatsService;
+    private final ConsumptionStatsMapper consumptionStatsMapper;
 
     @GetMapping
     @Operation(
@@ -43,6 +45,6 @@ public class StatsController {
             content = @Content(mediaType = "application/problem+json",
                     schema = @Schema(implementation = ProblemDetail.class)))
     public Mono<ConsumptionStatsResponse> stats() {
-        return consumptionStatsService.stats();
+        return consumptionStatsService.stats().map(consumptionStatsMapper::toResponse);
     }
 }

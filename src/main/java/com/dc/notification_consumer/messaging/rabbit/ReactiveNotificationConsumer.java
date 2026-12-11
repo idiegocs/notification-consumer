@@ -2,6 +2,7 @@ package com.dc.notification_consumer.messaging.rabbit;
 
 import com.dc.notification_consumer.config.MessagingProperties;
 import com.dc.notification_consumer.logging.RequestIdContext;
+import com.dc.notification_consumer.messaging.NotificationMessageConverter;
 import com.dc.notification_consumer.model.NotificationMessage;
 import com.dc.notification_consumer.service.NotificationService;
 import com.rabbitmq.client.AMQP;
@@ -16,13 +17,12 @@ import reactor.core.scheduler.Schedulers;
 import reactor.rabbitmq.AcknowledgableDelivery;
 import reactor.rabbitmq.ConsumeOptions;
 import reactor.rabbitmq.Receiver;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Consume la cola de notificaciones con Reactor RabbitMQ y confirmación manual.
  * <p>
  * Al arrancar declara la topología (AmqpAdmin, un RabbitAdmin) y se suscribe a la cola. Cada
- * mensaje se convierte a {@link NotificationMessage}, se pasa al
+ * mensaje se convierte a {@link NotificationMessage} ({@link NotificationMessageConverter}), se pasa al
  * {@link NotificationService} y, cuando este termina, se confirma (ACK) al
  * broker. Los mensajes se procesan de uno en uno (concatMap) con un prefetch
  * de {@value #PREFETCH}. Mientras se procesa un mensaje, su message-id es el
@@ -37,20 +37,19 @@ public class ReactiveNotificationConsumer implements SmartLifecycle {
     private final ReceiverFactory receiverFactory;
     private final AmqpAdmin amqpAdmin;
     private final MessagingProperties properties;
-    private final JsonMapper jsonMapper;
+    private final NotificationMessageConverter converter;
     private final NotificationService notificationService;
 
     private volatile Disposable subscription;
 
     public ReactiveNotificationConsumer(ReceiverFactory receiverFactory, AmqpAdmin amqpAdmin,
-                                        MessagingProperties properties, JsonMapper jsonMapper,
+                                        MessagingProperties properties, NotificationMessageConverter converter,
                                         NotificationService notificationService) {
         this.receiverFactory = receiverFactory;
         this.amqpAdmin = amqpAdmin;
         this.properties = properties;
-        this.jsonMapper = jsonMapper;
+        this.converter = converter;
         this.notificationService = notificationService;
-        RequestIdContext.install();
     }
 
     @Override
@@ -94,7 +93,7 @@ public class ReactiveNotificationConsumer implements SmartLifecycle {
     private Mono<Void> process(AcknowledgableDelivery delivery) {
         String requestId = RequestIdContext.validOrNew(messageId(delivery));
         return Mono.defer(() -> {
-                    NotificationMessage message = jsonMapper.readValue(delivery.getBody(), NotificationMessage.class);
+                    NotificationMessage message = converter.convert(delivery.getBody());
                     return notificationService.handle(message).doOnSuccess(done -> ack(delivery, message.id()));
                 })
                 .contextWrite(context -> context.put(RequestIdContext.KEY, requestId));

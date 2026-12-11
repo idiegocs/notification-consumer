@@ -1,10 +1,13 @@
 package com.dc.notification_consumer.messaging.rabbit;
 
 import com.dc.notification_consumer.config.MessagingProperties;
+import com.dc.notification_consumer.logging.RequestIdContext;
+import com.dc.notification_consumer.messaging.JsonNotificationMessageConverter;
 import com.dc.notification_consumer.model.NotificationMessage;
 import com.dc.notification_consumer.service.LoggingNotificationService;
 import com.dc.notification_consumer.service.NotificationService;
 import com.rabbitmq.client.AMQP;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,13 +63,20 @@ class ReactiveNotificationConsumerTest {
     @Mock
     private NotificationService notificationService;
 
+    @BeforeAll
+    static void installRequestIdPropagation() {
+        // En la aplicación lo hace RequestIdConfig al arrancar
+        RequestIdContext.install();
+    }
+
     @BeforeEach
     void setUp() {
         when(receiverFactory.create()).thenReturn(receiver);
     }
 
     private ReactiveNotificationConsumer consumer(NotificationService notificationService) {
-        return new ReactiveNotificationConsumer(receiverFactory, amqpAdmin, properties, jsonMapper, notificationService);
+        return new ReactiveNotificationConsumer(receiverFactory, amqpAdmin, properties,
+                new JsonNotificationMessageConverter(jsonMapper), notificationService);
     }
 
     private void deliver(AcknowledgableDelivery... deliveries) {

@@ -10,12 +10,12 @@ import org.springframework.amqp.core.Queue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * La topología debe ser idéntica a la que declara pet (RabbitMessagingConfig
+ * La topología debe ser idéntica a la que declara pet (RabbitTopologyConfig
  * de pet): cualquier diferencia hace que el broker rechace la declaración.
  */
-class RabbitMessagingConfigTest {
+class RabbitTopologyConfigTest {
 
-    private final RabbitMessagingConfig config = new RabbitMessagingConfig();
+    private final RabbitTopologyConfig config = new RabbitTopologyConfig();
     private final MessagingProperties properties =
             new MessagingProperties("notify.exchange", "notify.messages", "notify.message");
 

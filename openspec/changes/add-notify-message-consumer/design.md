@@ -117,7 +117,7 @@ Estructura de paquetes de `com.dc.notification_consumer`:
 - `model`: `NotificationMessage`, `ConsumptionStats`, `ExchangeStats`, `QueueStats`.
 - `service`: `ConsumptionStatsService`, `NotificationService` (interfaz) y `LoggingNotificationService`.
 - `client`: `BrokerStatsClient` (puerto); `client.rabbit`: adaptador de la API de management.
-- `messaging`: `NotificationMessageConverter` (puerto); `messaging.rabbit`: consumidor, `ReceiverFactory`, conversor JSON y configuración de topología y conexión.
+- `messaging`: `NotificationMessageConverter` (puerto) y su implementación JSON (no depende de RabbitMQ; un cuerpo inválido es `InvalidNotificationMessageException`); `messaging.rabbit`: consumidor, `ReceiverFactory` y configuración de topología (`RabbitTopologyConfig`) y conexión (`RabbitReceiverConfig`).
 - `logging` (request id) y `monitoring` (contribuidores de Actuator).
 
 Principios aplicados:

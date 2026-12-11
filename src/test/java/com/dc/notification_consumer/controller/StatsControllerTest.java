@@ -1,14 +1,16 @@
 package com.dc.notification_consumer.controller;
 
-import com.dc.notification_consumer.dto.ConsumptionStatsResponse;
-import com.dc.notification_consumer.dto.ExchangeStatsResponse;
-import com.dc.notification_consumer.dto.QueueStatsResponse;
 import com.dc.notification_consumer.exception.BrokerResourceNotFoundException;
 import com.dc.notification_consumer.exception.BrokerStatsUnavailableException;
+import com.dc.notification_consumer.mapper.ConsumptionStatsMapper;
+import com.dc.notification_consumer.model.ConsumptionStats;
+import com.dc.notification_consumer.model.ExchangeStats;
+import com.dc.notification_consumer.model.QueueStats;
 import com.dc.notification_consumer.service.ConsumptionStatsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -20,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @WebFluxTest(StatsController.class)
+@Import(ConsumptionStatsMapper.class)
 class StatsControllerTest {
 
     @Autowired
@@ -30,9 +33,9 @@ class StatsControllerTest {
 
     @Test
     void returnsTheStatsWithPublicFieldNames() {
-        when(consumptionStatsService.stats()).thenReturn(Mono.just(new ConsumptionStatsResponse(
-                new ExchangeStatsResponse("notify.exchange", "direct", 5, 4, 1.5, 1.25),
-                new QueueStatsResponse("notify.messages", 7, 5, 2, 1, 6, 3, 1, 0.5, 0.25),
+        when(consumptionStatsService.stats()).thenReturn(Mono.just(new ConsumptionStats(
+                new ExchangeStats("notify.exchange", "direct", 5, 4, 1.5, 1.25),
+                new QueueStats("notify.messages", 7, 5, 2, 1, 6, 3, 1, 0.5, 0.25),
                 Instant.parse("2026-12-11T16:00:00Z"))));
 
         webTestClient.get().uri("/api/v1/stats").exchange()

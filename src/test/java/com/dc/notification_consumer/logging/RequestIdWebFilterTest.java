@@ -1,5 +1,6 @@
 package com.dc.notification_consumer.logging;
 
+import com.dc.notification_consumer.config.RequestIdConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * scheduler parallel) y otra tras publishOn(boundedElastic).
  */
 @WebFluxTest(controllers = RequestIdWebFilterTest.EchoController.class)
-@Import({RequestIdWebFilter.class, RequestIdWebFilterTest.EchoController.class})
+@Import({RequestIdConfig.class, RequestIdWebFilter.class, RequestIdWebFilterTest.EchoController.class})
 @ExtendWith(OutputCaptureExtension.class)
 class RequestIdWebFilterTest {
 
