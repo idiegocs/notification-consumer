@@ -34,6 +34,34 @@ class OpenApiDocumentTest {
     }
 
     @Test
+    void statsOperationDocumentsItsResponses() {
+        String get = "$.paths['/api/v1/stats'].get";
+        webTestClient.get().uri("/v3/api-docs").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath(get + ".summary").isEqualTo("Estadísticas de consumo")
+                .jsonPath(get + ".responses['200'].content['application/json'].schema['$ref']")
+                .isEqualTo("#/components/schemas/ConsumptionStatsResponse")
+                .jsonPath(get + ".responses['404'].content['application/problem+json'].schema['$ref']")
+                .isEqualTo("#/components/schemas/ProblemDetail")
+                .jsonPath(get + ".responses['503'].content['application/problem+json'].schema['$ref']")
+                .isEqualTo("#/components/schemas/ProblemDetail")
+                .jsonPath("$.components.schemas.ConsumptionStatsResponse.properties.collectedAt").exists()
+                .jsonPath("$.components.schemas.QueueStatsResponse.properties.messagesReady").exists();
+    }
+
+    @Test
+    void swaggerUiIsServed() {
+        webTestClient.get().uri("/swagger-ui.html").exchange()
+                .expectStatus().is3xxRedirection()
+                .expectHeader().location("/swagger-ui/index.html");
+
+        webTestClient.get().uri("/swagger-ui/index.html").exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).value(html -> assertThat(html).contains("swagger-ui"));
+    }
+
+    @Test
     void statsOperationDocumentsTheOptionalRequestIdHeader() {
         webTestClient.get().uri("/v3/api-docs").exchange()
                 .expectStatus().isOk()
