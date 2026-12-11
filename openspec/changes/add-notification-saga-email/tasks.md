@@ -54,7 +54,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
   - Un mensaje publicado como lo hace `pet` produce un email en Mailpit (se consulta su API `/api/v1/messages`) con el asunto y el cuerpo esperados, y la cola queda vacía.
   - Con Mailpit parado, el mensaje no se confirma (vuelve a la cola) y el log registra el fallo del paso `email`.
   - Verificar con `./mvnw verify -Dit.test=NotificationEmailIT`.
-- [ ] 3.6 Añadir a `[Unreleased]` del `CHANGELOG.md`:
+- [x] 3.6 Añadir a `[Unreleased]` del `CHANGELOG.md`:
   - la saga y el paso de email;
   - las variables `MAIL_*` y `NOTIFICATION_EMAIL_*`, con ejemplos para Gmail (contraseña de aplicación) y para Mailpit;
   - la validación al arrancar y `NOTIFICATION_EMAIL_ENABLED=false`;
