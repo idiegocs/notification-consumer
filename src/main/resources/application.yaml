@@ -63,10 +63,10 @@ notification:
     enabled: ${NOTIFICATION_EMAIL_ENABLED:true}
     # Vacío: se usa spring.mail.username
     from: ${NOTIFICATION_EMAIL_FROM:}
-    from-name: ${NOTIFICATION_EMAIL_FROM_NAME:Notificaciones Pet}
+    from-name: ${NOTIFICATION_EMAIL_FROM_NAME:Notificaciones RB-DC}
     # Uno o varios, separados por comas
     to: ${NOTIFICATION_EMAIL_TO:}
-    subject-prefix: ${NOTIFICATION_EMAIL_SUBJECT_PREFIX:[Pet]}
+    subject-prefix: ${NOTIFICATION_EMAIL_SUBJECT_PREFIX:[RB-DC]}
 
 management:
   endpoints:

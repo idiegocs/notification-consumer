@@ -17,11 +17,11 @@ Por cada notificación procesada con el email activado, el sistema SHALL enviar 
 - **THEN** se envía un único email dirigido a `a@example.com` y a `b@example.com`
 
 ### Requirement: Remitente configurable
-El email SHALL enviarse desde la dirección de remitente configurada, con el nombre visible configurado (por defecto `Notificaciones Pet`). Si no se configura un remitente, SHALL usarse el usuario del servidor de correo.
+El email SHALL enviarse desde la dirección de remitente configurada, con el nombre visible configurado (por defecto `Notificaciones RB-DC`). Si no se configura un remitente, SHALL usarse el usuario del servidor de correo.
 
 #### Scenario: Remitente con nombre visible
-- **WHEN** el remitente es `micuenta@gmail.com` con nombre visible `Notificaciones Pet` y se envía un email
-- **THEN** el email llega con remitente `Notificaciones Pet <micuenta@gmail.com>`
+- **WHEN** el remitente es `micuenta@gmail.com` con nombre visible `Notificaciones RB-DC` y se envía un email
+- **THEN** el email llega con remitente `Notificaciones RB-DC <micuenta@gmail.com>`
 
 ### Requirement: Servidor de correo configurable
 El servidor, puerto, usuario, contraseña, autenticación y STARTTLS SHALL tomarse de variables de entorno, con Gmail por SMTP con STARTTLS como valor por defecto. El repositorio MUST NOT contener credenciales.

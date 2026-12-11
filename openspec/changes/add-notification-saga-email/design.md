@@ -58,7 +58,7 @@ La interfaz de pasos permite pasar más adelante a estado persistido sin cambiar
 - **Por qué SMTP y no la API HTTP de un proveedor:** el mismo código vale para Gmail, Mailpit, Outlook o SES por SMTP, y no hace falta dar de alta una cuenta en un proveedor. Un adaptador HTTP con `WebClient` se puede añadir después implementando el mismo puerto.
 
 ### D4. Contenido del email (`mapper.NotificationEmailMapper`)
-- **Asunto:** `<subjectPrefix> <description>`, por ejemplo `[Pet] Alta`.
+- **Asunto:** `<subjectPrefix> <description>`, por ejemplo `[RB-DC] Alta` con el prefijo por defecto.
 - **Cuerpo de texto:** `ID`, `Descripción` y `Detalle`, con el `detail` en JSON indentado (`JsonMapper` con `INDENT_OUTPUT`).
 - **Cabecera** `X-Notification-Id: <id>`, para que quien reciba los correos pueda filtrarlos o detectar duplicados (D7).
 - **Remitente** `fromName <from>`. `from` es `notification.email.from` o, si está vacío, `spring.mail.username`.
@@ -88,9 +88,9 @@ notification:
   email:
     enabled: ${NOTIFICATION_EMAIL_ENABLED:true}
     from: ${NOTIFICATION_EMAIL_FROM:}
-    from-name: ${NOTIFICATION_EMAIL_FROM_NAME:Notificaciones Pet}
+    from-name: ${NOTIFICATION_EMAIL_FROM_NAME:Notificaciones RB-DC}
     to: ${NOTIFICATION_EMAIL_TO:}
-    subject-prefix: ${NOTIFICATION_EMAIL_SUBJECT_PREFIX:[Pet]}
+    subject-prefix: ${NOTIFICATION_EMAIL_SUBJECT_PREFIX:[RB-DC]}
 management:
   health:
     mail:
