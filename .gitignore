@@ -36,3 +36,4 @@ build/
 logs/
 *.log
 LOG_FILE_IS_UNDEFINED
+/docs/mail.txt
