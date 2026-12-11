@@ -15,6 +15,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.amqp.AmqpConnectException;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -27,6 +28,8 @@ import reactor.test.StepVerifier;
 import reactor.test.publisher.PublisherProbe;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
+import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
@@ -35,6 +38,9 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -199,6 +205,59 @@ class ReactiveNotificationConsumerTest {
         when(longBody.getBody()).thenReturn("x".repeat(600).getBytes(StandardCharsets.UTF_8));
 
         assertThat(ReactiveNotificationConsumer.abbreviatedBody(longBody)).isEqualTo("x".repeat(500) + "…");
+    }
+
+    @Test
+    void retriesWithIncreasingBackoffUntilTheBrokerIsAvailable(CapturedOutput output) {
+        when(notificationService.handle(any())).thenReturn(Mono.empty());
+        AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
+        when(receiver.consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class)))
+                .thenReturn(Flux.error(new IOException("Connection refused")))
+                .thenReturn(Flux.error(new IOException("Connection refused")))
+                .thenReturn(Flux.just(delivery));
+
+        StepVerifier.withVirtualTime(() -> consumer(notificationService).consume())
+                .expectSubscription()
+                // 1er reintento tras ~1 s y 2º tras ~2 s (con jitter): a los 10 s ya ha consumido
+                .thenAwait(Duration.ofSeconds(10))
+                .verifyComplete();
+
+        verify(delivery).ack();
+        verify(receiverFactory, times(3)).create();
+        verify(receiver, times(3)).close();
+        assertThat(output.getOut())
+                .contains("No se puede consumir de la cola notify.messages (Connection refused); reintento 1")
+                .contains("No se puede consumir de la cola notify.messages (Connection refused); reintento 2");
+    }
+
+    @Test
+    void retriesWhenTheTopologyCannotBeDeclared() {
+        doThrow(new AmqpConnectException(new ConnectException("Connection refused")))
+                .doNothing()
+                .when(amqpAdmin).initialize();
+        deliver();
+
+        StepVerifier.withVirtualTime(() -> consumer(notificationService).consume())
+                .expectSubscription()
+                .thenAwait(Duration.ofSeconds(5))
+                .verifyComplete();
+
+        verify(amqpAdmin, times(2)).initialize();
+    }
+
+    @Test
+    void keepsRetryingWhileTheBrokerIsDown() {
+        when(receiver.consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class)))
+                .thenReturn(Flux.error(new IOException("Connection refused")));
+
+        StepVerifier.withVirtualTime(() -> consumer(notificationService).consume())
+                .expectSubscription()
+                .thenAwait(Duration.ofMinutes(10))
+                .thenCancel()
+                .verify();
+
+        // Espera máxima de 30 s (+ jitter): en 10 minutos hay más de 15 intentos
+        verify(receiverFactory, atLeast(15)).create();
     }
 
     @Test

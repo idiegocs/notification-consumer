@@ -18,8 +18,10 @@ import reactor.core.scheduler.Schedulers;
 import reactor.rabbitmq.AcknowledgableDelivery;
 import reactor.rabbitmq.ConsumeOptions;
 import reactor.rabbitmq.Receiver;
+import reactor.util.retry.Retry;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 /**
  * Consume la cola de notificaciones con Reactor RabbitMQ y confirmación manual.
@@ -38,6 +40,8 @@ public class ReactiveNotificationConsumer implements SmartLifecycle {
 
     static final int PREFETCH = 10;
     static final int MAX_LOGGED_BODY = 500;
+    static final Duration RETRY_FIRST_BACKOFF = Duration.ofSeconds(1);
+    static final Duration RETRY_MAX_BACKOFF = Duration.ofSeconds(30);
 
     private final ReceiverFactory receiverFactory;
     private final AmqpAdmin amqpAdmin;
@@ -80,12 +84,35 @@ public class ReactiveNotificationConsumer implements SmartLifecycle {
         return current != null && !current.isDisposed();
     }
 
-    /** Declara la topología y consume la cola; cada mensaje se procesa y confirma antes del siguiente. */
+    /**
+     * Declara la topología y consume la cola; cada mensaje se procesa y confirma
+     * antes del siguiente. Si el broker no está disponible (al arrancar o
+     * después), se reintenta todo con espera creciente de {@code RETRY_FIRST_BACKOFF}
+     * hasta {@code RETRY_MAX_BACKOFF}, sin límite de intentos; la espera vuelve
+     * a empezar en cuanto se recibe un mensaje.
+     */
     Flux<Void> consume() {
         return Mono.fromRunnable(amqpAdmin::initialize)
                 .subscribeOn(Schedulers.boundedElastic())
                 .thenMany(Flux.defer(this::deliveries))
-                .concatMap(this::process);
+                .concatMap(this::process)
+                .retryWhen(Retry.backoff(Long.MAX_VALUE, RETRY_FIRST_BACKOFF)
+                        .maxBackoff(RETRY_MAX_BACKOFF)
+                        .transientErrors(true)
+                        .doBeforeRetry(signal -> log.warn(
+                                "No se puede consumir de la cola {} ({}); reintento {}",
+                                properties.queue(), describe(signal.failure()), signal.totalRetriesInARow() + 1)));
+    }
+
+    private static String describe(Throwable error) {
+        Throwable cause = error;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+        String message = String.valueOf(error.getMessage());
+        String causeMessage = cause.getClass().getSimpleName() + ": " + cause.getMessage();
+        return cause == error || message.contains(String.valueOf(cause.getMessage()))
+                ? message : message + " <- " + causeMessage;
     }
 
     private Flux<AcknowledgableDelivery> deliveries() {
