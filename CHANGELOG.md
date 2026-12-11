@@ -35,6 +35,9 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
     si la API de management no responde, no es accesible o rechaza las credenciales.
   - Configuración: `notification.management.url` (`RABBITMQ_MANAGEMENT_URL`, por defecto
     `http://localhost:15672`) y las credenciales de AMQP; timeouts de 5 s.
+- Documentación OpenAPI 3 de la API REST (springdoc): `GET /v3/api-docs`, con la versión
+  del componente, y Swagger UI en `/swagger-ui.html`. Describe `GET /api/v1/stats` con
+  sus respuestas 200, 404 y 503 y la cabecera opcional `X-Request-Id`.
 - Spring Boot Actuator, con solo dos endpoints expuestos por HTTP:
   - `GET /actuator/health`: estado global y de cada componente, incluido RabbitMQ
     (`rabbit`), sin detalles internos. Responde 503 si algún componente está `DOWN`.
