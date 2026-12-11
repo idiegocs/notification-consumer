@@ -36,7 +36,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
   - con una configuración válida, arranca;
   - con el email desactivado y sin configuración, arranca;
   - el mensaje de error nunca contiene la contraseña.
-- [ ] 3.2 Crear `model.EmailMessage` y `mapper.NotificationEmailMapper` (D4). Verificar con un test unitario:
+- [x] 3.2 Crear `model.EmailMessage` y `mapper.NotificationEmailMapper` (D4). Verificar con un test unitario:
   - asunto `[Pet] Alta`;
   - cuerpo con `a1`, `Alta` y el `detail` indentado;
   - cabecera `X-Notification-Id: a1`;
