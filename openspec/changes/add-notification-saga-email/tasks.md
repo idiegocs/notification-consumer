@@ -29,7 +29,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
 
 ## 3. Envío de email (spec `notification-email`)
 
-- [ ] 3.1 Crear `config.EmailProperties` y `config.EmailConfig`, con la validación al arrancar de D6. Verificar con `ApplicationContextRunner`:
+- [x] 3.1 Crear `config.EmailProperties` y `config.EmailConfig`, con la validación al arrancar de D6. Verificar con `ApplicationContextRunner`:
   - con el email activado y sin `to`, el contexto falla nombrando `notification.email.to`;
   - con `to=no-es-un-email`, falla indicando que la dirección no es válida;
   - sin `from` ni `spring.mail.username`, falla nombrando el remitente;
