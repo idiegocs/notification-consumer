@@ -36,7 +36,7 @@ class ConsumptionStatsIT {
     private RabbitAdmin rabbitAdmin;
 
     @Test
-    void reflectsTheMessagesPublishedInTheExchange() {
+    void reflectsTheMessagesPublishedAndConsumed() {
         rabbitAdmin.initialize();
         ConsumptionStatsResponse before = stats();
         assertThat(before.exchange().name()).isEqualTo("notify.exchange");
@@ -51,7 +51,10 @@ class ConsumptionStatsIT {
         await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofSeconds(1)).untilAsserted(() -> {
             ConsumptionStatsResponse after = stats();
             assertThat(after.exchange().publishedIn()).isEqualTo(before.exchange().publishedIn() + 3);
-            assertThat(after.queue().messages()).isEqualTo(before.queue().messages() + 3);
+            // El consumidor de la aplicación los consume y confirma (ACK manual)
+            assertThat(after.queue().delivered()).isEqualTo(before.queue().delivered() + 3);
+            assertThat(after.queue().acknowledged()).isEqualTo(before.queue().acknowledged() + 3);
+            assertThat(after.queue().messages()).isZero();
             assertThat(after.collectedAt()).isAfter(before.collectedAt());
         });
     }

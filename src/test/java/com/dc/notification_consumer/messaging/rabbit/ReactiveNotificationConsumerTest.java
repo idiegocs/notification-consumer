@@ -1,0 +1,173 @@
+package com.dc.notification_consumer.messaging.rabbit;
+
+import com.dc.notification_consumer.messaging.InboundMessage;
+import com.dc.notification_consumer.messaging.LoggingNotificationHandler;
+import com.dc.notification_consumer.messaging.MessagingProperties;
+import com.dc.notification_consumer.messaging.NotificationHandler;
+import com.rabbitmq.client.AMQP;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.rabbitmq.AcknowledgableDelivery;
+import reactor.rabbitmq.ConsumeOptions;
+import reactor.rabbitmq.Receiver;
+import reactor.test.StepVerifier;
+import reactor.test.publisher.PublisherProbe;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * Consumidor sin broker: Receiver, entregas y RabbitAdmin simulados. Los
+ * cuerpos y propiedades son los que publica pet (JSON UTF-8, message-id = id).
+ */
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
+class ReactiveNotificationConsumerTest {
+
+    private static final String PET_BODY = "{\"id\":\"a1\",\"description\":\"Alta\",\"detail\":{\"petId\":7}}";
+
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+    private final MessagingProperties properties =
+            new MessagingProperties("notify.exchange", "notify.messages", "notify.message");
+
+    @Mock
+    private ReceiverFactory receiverFactory;
+    @Mock
+    private Receiver receiver;
+    @Mock
+    private AmqpAdmin amqpAdmin;
+    @Mock
+    private NotificationHandler handler;
+
+    @BeforeEach
+    void setUp() {
+        when(receiverFactory.create()).thenReturn(receiver);
+    }
+
+    private ReactiveNotificationConsumer consumer(NotificationHandler notificationHandler) {
+        return new ReactiveNotificationConsumer(receiverFactory, amqpAdmin, properties, jsonMapper, notificationHandler);
+    }
+
+    private void deliver(AcknowledgableDelivery... deliveries) {
+        when(receiver.consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class)))
+                .thenReturn(Flux.just(deliveries));
+    }
+
+    static AcknowledgableDelivery delivery(String body, String messageId) {
+        AcknowledgableDelivery delivery = mock(AcknowledgableDelivery.class);
+        when(delivery.getBody()).thenReturn(body.getBytes(StandardCharsets.UTF_8));
+        when(delivery.getProperties()).thenReturn(new AMQP.BasicProperties.Builder()
+                .contentType("application/json").contentEncoding("UTF-8").messageId(messageId).build());
+        return delivery;
+    }
+
+    @Test
+    void passesThePetMessageToTheHandlerAndAcksIt() {
+        when(handler.handle(any())).thenReturn(Mono.empty());
+        AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
+        deliver(delivery);
+
+        StepVerifier.create(consumer(handler).consume()).verifyComplete();
+
+        ArgumentCaptor<InboundMessage> message = ArgumentCaptor.forClass(InboundMessage.class);
+        verify(handler).handle(message.capture());
+        assertThat(message.getValue().id()).isEqualTo("a1");
+        assertThat(message.getValue().description()).isEqualTo("Alta");
+        assertThat(message.getValue().detail()).hasToString("{\"petId\":7}");
+        verify(delivery).ack();
+        verify(delivery, never()).nack(anyBoolean());
+    }
+
+    @Test
+    void ignoresUnknownFields() {
+        when(handler.handle(any())).thenReturn(Mono.empty());
+        AcknowledgableDelivery delivery = delivery(
+                "{\"id\":\"a2\",\"description\":\"Con extra\",\"detail\":{},\"extra\":true}", "a2");
+        deliver(delivery);
+
+        StepVerifier.create(consumer(handler).consume()).verifyComplete();
+
+        verify(handler).handle(new InboundMessage("a2", "Con extra", jsonMapper.readTree("{}")));
+        verify(delivery).ack();
+    }
+
+    @Test
+    void acksOnlyAfterTheHandlerCompletes() {
+        PublisherProbe<Void> handling = PublisherProbe.empty();
+        when(handler.handle(any())).thenReturn(handling.mono());
+        AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
+        deliver(delivery);
+
+        StepVerifier.create(consumer(handler).consume()).verifyComplete();
+
+        handling.assertWasSubscribed();
+        InOrder order = inOrder(handler, delivery);
+        order.verify(handler).handle(any());
+        order.verify(delivery).ack();
+    }
+
+    @Test
+    void logsTheMessageAndThenTheAckWithTheMessageIdAsRequestId(CapturedOutput output) {
+        deliver(delivery(PET_BODY, "a1"));
+
+        StepVerifier.create(consumer(new LoggingNotificationHandler()).consume()).verifyComplete();
+
+        String out = output.getOut();
+        int received = out.indexOf("[a1] c.d.n.m.LoggingNotificationHandler");
+        int acked = out.indexOf("[a1] c.d.n.m.r.ReactiveNotificationConsumer");
+        assertThat(received).as("línea del mensaje con request id").isNotNegative();
+        assertThat(acked).as("línea del ACK con request id").isGreaterThan(received);
+        assertThat(out).contains("Notificación recibida id=a1 description=Alta detail={\"petId\":7}")
+                .contains("ACK enviado al broker para el mensaje a1");
+    }
+
+    @Test
+    void declaresTheTopologyBeforeConsuming() {
+        deliver();
+
+        StepVerifier.create(consumer(handler).consume()).verifyComplete();
+
+        InOrder order = inOrder(amqpAdmin, receiver);
+        order.verify(amqpAdmin).initialize();
+        order.verify(receiver).consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class));
+    }
+
+    @Test
+    void stopCancelsTheConsumptionAndClosesTheReceiver() {
+        PublisherProbe<AcknowledgableDelivery> deliveries = PublisherProbe.of(Flux.never());
+        when(receiver.consumeManualAck(eq("notify.messages"), any(ConsumeOptions.class)))
+                .thenReturn(deliveries.flux());
+        ReactiveNotificationConsumer consumer = consumer(handler);
+
+        consumer.start();
+        await().atMost(Duration.ofSeconds(5)).until(deliveries::wasSubscribed);
+        assertThat(consumer.isRunning()).isTrue();
+
+        consumer.stop();
+
+        deliveries.assertWasCancelled();
+        verify(receiver).close();
+        assertThat(consumer.isRunning()).isFalse();
+    }
+}

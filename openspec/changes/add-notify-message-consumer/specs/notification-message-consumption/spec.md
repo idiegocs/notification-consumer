@@ -42,6 +42,11 @@ Por cada mensaje válido recibido, el sistema SHALL escribir una entrada de log 
 - **WHEN** se recibe el mensaje `{"id":"a1","description":"Alta","detail":{"petId":7}}`
 - **THEN** el log contiene una entrada INFO con `a1`, `Alta` y `{"petId":7}`
 
+#### Scenario: Confirmación manual registrada
+- **WHEN** el mensaje `a1` se ha registrado en el log
+- **THEN** el sistema confirma el mensaje al broker (ACK manual) solo después de registrarlo
+- **AND** el log contiene, a continuación, una entrada INFO que indica que el ACK del mensaje `a1` se envió correctamente
+
 ### Requirement: Mensajes inválidos
 Si el cuerpo de un mensaje no se puede interpretar como el formato esperado, el sistema SHALL registrar un error en el log y descartar el mensaje sin reencolarlo, y MUST seguir consumiendo los mensajes siguientes.
 
