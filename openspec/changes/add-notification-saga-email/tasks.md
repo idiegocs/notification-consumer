@@ -50,7 +50,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
   - si fallan 3 intentos, el paso falla con un WARN por cada reintento y un error sin la contraseña;
   - el log indica a cuántos destinatarios se envió.
   - Con un test de contexto, comprobar que con el email activado la saga contiene log y email en ese orden, y con el email desactivado, solo log.
-- [ ] 3.5 Crear un IT de extremo a extremo, `NotificationEmailIT`: RabbitMQ y Mailpit con Testcontainers, con el email activado apuntando a Mailpit.
+- [x] 3.5 Crear un IT de extremo a extremo, `NotificationEmailIT`: RabbitMQ y Mailpit con Testcontainers, con el email activado apuntando a Mailpit.
   - Un mensaje publicado como lo hace `pet` produce un email en Mailpit (se consulta su API `/api/v1/messages`) con el asunto y el cuerpo esperados, y la cola queda vacía.
   - Con Mailpit parado, el mensaje no se confirma (vuelve a la cola) y el log registra el fallo del paso `email`.
   - Verificar con `./mvnw verify -Dit.test=NotificationEmailIT`.
@@ -67,7 +67,7 @@ Se trabaja tarea por tarea: al terminar cada una se informa de qué cambió, có
 - [ ] 4.2 Prueba manual con Mailpit: arrancar Mailpit (D9) y el servicio con `MAIL_HOST=localhost`, `MAIL_PORT=1025`, `MAIL_SMTP_AUTH=false`, `MAIL_STARTTLS=false` y `NOTIFICATION_EMAIL_TO=prueba@local`.
   - Enviar un `POST` a `pet` en `/api/v1/messages` y comprobar en http://localhost:8025 el email recibido.
   - En el log deben aparecer los pasos `log` y `email` y el ACK.
-- [ ] 4.3 Prueba manual con Gmail: con `MAIL_USERNAME`, `MAIL_PASSWORD` (contraseña de aplicación) y `NOTIFICATION_EMAIL_TO` definidos por el usuario, enviar un mensaje desde `pet` y que el usuario confirme que recibe el email en su buzón.
+- [x] 4.3 Prueba manual con Gmail: con `MAIL_USERNAME`, `MAIL_PASSWORD` (contraseña de aplicación) y `NOTIFICATION_EMAIL_TO` definidos por el usuario, enviar un mensaje desde `pet` y que el usuario confirme que recibe el email en su buzón.
 
 ## 5. Versión, CHANGELOG y PR
 
