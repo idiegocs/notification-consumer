@@ -43,7 +43,7 @@ La interfaz de pasos permite pasar más adelante a estado persistido sin cambiar
   - `LogNotificationStep` (orden 100), que sustituye a `LoggingNotificationService` con el mismo mensaje de log;
   - `EmailNotificationStep` (orden 200), creado solo si `notification.email.enabled=true`, con `@ConditionalOnBooleanProperty`.
 - **Orquestador:** `service.NotificationSaga` implementa `NotificationService`, que sigue siendo el único punto de entrada del consumidor. Recibe la `List<NotificationStep>` ordenada por Spring y ejecuta los pasos con `Flux.fromIterable(steps).concatMap(...)`, de modo que cada paso empieza cuando el anterior ha terminado.
-- **Log por paso:** inicio y fin en INFO con la duración en ms; error en ERROR con la causa.
+- **Log por paso:** una línea al terminar cada paso, en INFO si va bien (`Paso log de la notificación a1 completado en 3 ms`) o en ERROR con la causa si falla; no se registra el inicio para no duplicar líneas.
 - **Fallo:** el error se envuelve en `NotificationStepException(stepName, cause)`, así el log del consumidor identifica el paso.
 - **Consumidor:** no cambia. Su política de reencolar una vez y descartar en la reentrega cumple el requisito "Fallo de un paso".
 - **Por qué no una cadena de handlers ni eventos de Spring:** la lista explícita hace visibles el orden y el corte en el primer fallo, y se prueba con mocks sin contexto.

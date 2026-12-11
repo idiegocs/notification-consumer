@@ -4,7 +4,7 @@ import com.dc.notification_consumer.config.MessagingProperties;
 import com.dc.notification_consumer.logging.RequestIdContext;
 import com.dc.notification_consumer.messaging.JsonNotificationMessageConverter;
 import com.dc.notification_consumer.model.NotificationMessage;
-import com.dc.notification_consumer.service.LoggingNotificationService;
+import com.dc.notification_consumer.service.NotificationSaga;
 import com.dc.notification_consumer.service.step.LogNotificationStep;
 import com.dc.notification_consumer.service.NotificationService;
 import com.rabbitmq.client.AMQP;
@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -175,7 +176,7 @@ class ReactiveNotificationConsumerTest {
         AcknowledgableDelivery delivery = delivery(PET_BODY, "a1");
         deliver(delivery);
 
-        consumeAll(consumer(new LoggingNotificationService(new LogNotificationStep())), delivery);
+        consumeAll(consumer(new NotificationSaga(List.of(new LogNotificationStep()))), delivery);
 
         String out = output.getOut();
         int received = out.indexOf("[a1] c.d.n.s.s.LogNotificationStep");
