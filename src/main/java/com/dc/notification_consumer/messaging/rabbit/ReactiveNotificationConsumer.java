@@ -1,6 +1,7 @@
 package com.dc.notification_consumer.messaging.rabbit;
 
 import com.dc.notification_consumer.config.MessagingProperties;
+import com.dc.notification_consumer.exception.InvalidNotificationMessageException;
 import com.dc.notification_consumer.logging.RequestIdContext;
 import com.dc.notification_consumer.messaging.NotificationMessageConverter;
 import com.dc.notification_consumer.model.NotificationMessage;
@@ -18,6 +19,8 @@ import reactor.rabbitmq.AcknowledgableDelivery;
 import reactor.rabbitmq.ConsumeOptions;
 import reactor.rabbitmq.Receiver;
 
+import java.nio.charset.StandardCharsets;
+
 /**
  * Consume la cola de notificaciones con Reactor RabbitMQ y confirmación manual.
  * <p>
@@ -26,13 +29,15 @@ import reactor.rabbitmq.Receiver;
  * {@link NotificationService} y, cuando este termina, se confirma (ACK) al
  * broker. Los mensajes se procesan de uno en uno (concatMap) con un prefetch
  * de {@value #PREFETCH}. Mientras se procesa un mensaje, su message-id es el
- * request id del log.
+ * request id del log. Un mensaje inválido o un error al procesarlo no detiene
+ * el consumo (ver {@link #process}).
  */
 @Slf4j
 @Component
 public class ReactiveNotificationConsumer implements SmartLifecycle {
 
     static final int PREFETCH = 10;
+    static final int MAX_LOGGED_BODY = 500;
 
     private final ReceiverFactory receiverFactory;
     private final AmqpAdmin amqpAdmin;
@@ -90,18 +95,49 @@ public class ReactiveNotificationConsumer implements SmartLifecycle {
                 .doFinally(signal -> receiver.close());
     }
 
+    /**
+     * Procesa un mensaje y lo confirma. Los errores se resuelven aquí, por
+     * mensaje, para no cortar el consumo: un cuerpo inválido se descarta
+     * (nack sin reencolar) y un fallo del servicio devuelve el mensaje a la
+     * cola (nack con reencolado) para no perderlo.
+     */
     private Mono<Void> process(AcknowledgableDelivery delivery) {
-        String requestId = RequestIdContext.validOrNew(messageId(delivery));
+        String messageId = messageId(delivery);
+        String requestId = RequestIdContext.validOrNew(messageId);
         return Mono.defer(() -> {
                     NotificationMessage message = converter.convert(delivery.getBody());
                     return notificationService.handle(message).doOnSuccess(done -> ack(delivery, message.id()));
                 })
+                .onErrorResume(error -> Mono.fromRunnable(() -> {
+                    if (error instanceof InvalidNotificationMessageException invalid) {
+                        reject(delivery, messageId, invalid);
+                    } else {
+                        requeue(delivery, messageId, error);
+                    }
+                }))
                 .contextWrite(context -> context.put(RequestIdContext.KEY, requestId));
     }
 
     private static void ack(AcknowledgableDelivery delivery, String id) {
         delivery.ack();
         log.info("ACK enviado al broker para el mensaje {}", id);
+    }
+
+    private static void reject(AcknowledgableDelivery delivery, String messageId,
+                               InvalidNotificationMessageException error) {
+        log.error("Mensaje {} descartado (no se reencola): {}. Cuerpo: {}",
+                messageId, error.getMessage(), abbreviatedBody(delivery));
+        delivery.nack(false);
+    }
+
+    private static void requeue(AcknowledgableDelivery delivery, String messageId, Throwable error) {
+        log.error("Error al procesar el mensaje {}; se devuelve a la cola", messageId, error);
+        delivery.nack(true);
+    }
+
+    static String abbreviatedBody(AcknowledgableDelivery delivery) {
+        String body = new String(delivery.getBody(), StandardCharsets.UTF_8);
+        return body.length() <= MAX_LOGGED_BODY ? body : body.substring(0, MAX_LOGGED_BODY) + "…";
     }
 
     private static String messageId(AcknowledgableDelivery delivery) {

@@ -37,10 +37,10 @@ Reactor RabbitMQ entrega `Delivery` con el cuerpo en bytes; se convierte con `js
 *Alternativa:* seguir con `JacksonJsonMessageConverter` construyendo un `Message` de Spring AMQP. Descartada: conversión indirecta sin beneficio.
 
 ### D4. Mensajes inválidos: rechazar sin reencolar
-Consumo con ack manual (`consumeManualAck`). Si el cuerpo no se puede convertir (`JacksonException`), se registra un error (id de mensaje AMQP y cuerpo truncado a 500 caracteres) y se hace `nack(requeue=false)`. Sin DLX el mensaje se pierde: aceptable en esta fase (proposal: fuera de alcance). Si falla el handler (no esperable), `nack(requeue=true)` para no perder el mensaje. En ningún caso el error corta el `Flux`: se gestiona por mensaje y se sigue con el siguiente.
+Consumo con ack manual (`consumeManualAck`). Si el cuerpo no se puede convertir (`InvalidNotificationMessageException` del conversor, D14), se registra un error (id de mensaje AMQP y cuerpo truncado a 500 caracteres) y se hace `nack(requeue=false)`. Sin DLX el mensaje se pierde: aceptable en esta fase (proposal: fuera de alcance). Si falla el handler (no esperable), `nack(requeue=true)` para no perder el mensaje. En ningún caso el error corta el `Flux`: se gestiona por mensaje y se sigue con el siguiente.
 
-### D5. Puerto `NotificationHandler` + implementación `LoggingNotificationHandler`
-`NotificationHandler.handle(InboundMessage)` devuelve `Mono<Void>`. El consumidor (`rabbit.ReactiveNotificationConsumer`) solo adapta `Delivery` → `InboundMessage`, llama al handler y hace ack al completar el `Mono`. La implementación inicial hace `log.info("Notificación recibida id={} description={} detail={}", …)` con `detail` serializado como JSON compacto. Sustituir el log por procesamiento real es cambiar la implementación.
+### D5. Puerto `NotificationService` + implementación `LoggingNotificationService` (antes `NotificationHandler`, ver D14)
+`NotificationService.handle(NotificationMessage)` devuelve `Mono<Void>`. El consumidor (`messaging.rabbit.ReactiveNotificationConsumer`) solo adapta `Delivery` → `NotificationMessage`, llama al servicio y hace ack al completar el `Mono`. La implementación inicial hace `log.info("Notificación recibida id={} description={} detail={}", …)` con `detail` serializado como JSON compacto. Sustituir el log por procesamiento real es cambiar la implementación.
 
 ### D6. Estadísticas: estructura por capas y cliente de la API de management con `WebClient`
 Mismas capas que `pet` (petición del usuario):

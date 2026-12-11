@@ -36,6 +36,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -71,7 +72,7 @@ class ReactiveNotificationConsumerTest {
 
     @BeforeEach
     void setUp() {
-        when(receiverFactory.create()).thenReturn(receiver);
+        lenient().when(receiverFactory.create()).thenReturn(receiver);
     }
 
     private ReactiveNotificationConsumer consumer(NotificationService notificationService) {
@@ -150,6 +151,54 @@ class ReactiveNotificationConsumerTest {
         assertThat(acked).as("línea del ACK con request id").isGreaterThan(received);
         assertThat(out).contains("Notificación recibida id=a1 description=Alta detail={\"petId\":7}")
                 .contains("ACK enviado al broker para el mensaje a1");
+    }
+
+    @Test
+    void invalidBodyIsLoggedAndDiscardedWithoutStoppingTheConsumption(CapturedOutput output) {
+        when(notificationService.handle(any())).thenReturn(Mono.empty());
+        AcknowledgableDelivery invalid = delivery("esto no es json", "bad-1");
+        AcknowledgableDelivery valid = delivery(PET_BODY, "a1");
+        deliver(invalid, valid);
+
+        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
+
+        verify(invalid).nack(false);
+        verify(invalid, never()).ack();
+        verify(invalid, never()).nack(true);
+        verify(valid).ack();
+        verify(notificationService).handle(any());
+        assertThat(output.getOut())
+                .containsPattern("ERROR(\\u001B\\[[;\\d]*m)? \\[[^]]+] \\[bad-1] c\\.d\\.n\\.m\\.r\\.ReactiveNotificationConsumer:\\d+ - "
+                        + "Mensaje bad-1 descartado \\(no se reencola\\)")
+                .contains("Cuerpo: esto no es json");
+    }
+
+    @Test
+    void handlerFailureRequeuesTheMessageWithoutStoppingTheConsumption(CapturedOutput output) {
+        when(notificationService.handle(any()))
+                .thenReturn(Mono.error(new IllegalStateException("fallo del servicio")))
+                .thenReturn(Mono.empty());
+        AcknowledgableDelivery failing = delivery(PET_BODY, "a1");
+        AcknowledgableDelivery next = delivery(PET_BODY.replace("a1", "a2"), "a2");
+        deliver(failing, next);
+
+        StepVerifier.create(consumer(notificationService).consume()).verifyComplete();
+
+        verify(failing).nack(true);
+        verify(failing, never()).ack();
+        verify(next).ack();
+        assertThat(output.getOut())
+                .contains("[a1] c.d.n.m.r.ReactiveNotificationConsumer")
+                .contains("Error al procesar el mensaje a1; se devuelve a la cola")
+                .contains("java.lang.IllegalStateException: fallo del servicio");
+    }
+
+    @Test
+    void logsAtMost500CharactersOfAnInvalidBody() {
+        AcknowledgableDelivery longBody = mock(AcknowledgableDelivery.class);
+        when(longBody.getBody()).thenReturn("x".repeat(600).getBytes(StandardCharsets.UTF_8));
+
+        assertThat(ReactiveNotificationConsumer.abbreviatedBody(longBody)).isEqualTo("x".repeat(500) + "…");
     }
 
     @Test
