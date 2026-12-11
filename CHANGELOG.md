@@ -34,3 +34,10 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
   del `pom.xml` no cumple Semantic Versioning.
 - Microservicio reactivo sobre Spring WebFlux (Netty), en el puerto 8081 por defecto
   (`SERVER_PORT`).
+- Log con Log4j2, con el mismo patrón legible en consola y en archivo:
+  fecha con zona, nivel, `[hilo]`, `[requestId]`, `clase:línea` y mensaje.
+  - Archivo `logs/notification-consumer.log` (`LOG_PATH`), que rota cada día o a
+    los 10 MB y conserva 7 archivos comprimidos.
+  - Request id por petición HTTP: se toma la cabecera `X-Request-Id` si es válida
+    (1 a 64 caracteres de `[A-Za-z0-9._-]`) o se genera un UUID, se devuelve en la
+    respuesta y aparece en todo el log de la petición aunque cambie de hilo.
