@@ -22,6 +22,8 @@ y el `pom.xml` se fija a `X.Y.Z` (sin `-SNAPSHOT`).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Added
 
 - Procesamiento de cada notificación como una saga de pasos que se ejecutan en orden,
