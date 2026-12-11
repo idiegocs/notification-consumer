@@ -35,7 +35,7 @@ Orden de ejecución (decidido por el usuario tras la tarea 2.3): grupo 1 → 4 (
 
 ## 8. Documentación OpenAPI (spec `broker-consumption-stats`, design D13)
 
-- [ ] 8.1 En `pom.xml`: `org.springdoc:springdoc-openapi-starter-webflux-ui` con la propiedad `springdoc.version` 3.2.1; verificar con `./mvnw test` en verde y que al arrancar `GET /v3/api-docs` responde 200.
+- [x] 8.1 En `pom.xml`: `org.springdoc:springdoc-openapi-starter-webflux-ui` con la propiedad `springdoc.version` 3.2.1; verificar con `./mvnw test` en verde y que al arrancar `GET /v3/api-docs` responde 200.
 - [ ] 8.2 `config.OpenApiConfig` (título, descripción y versión desde `BuildProperties`) y `OperationCustomizer` que añade la cabecera opcional `X-Request-Id` a todas las operaciones; verificar con test de contexto (sin broker, `WebTestClient`) que `/v3/api-docs` tiene `info.version` igual a la versión del pom y el parámetro `X-Request-Id` en `GET /api/v1/stats`.
 - [ ] 8.3 Anotar `StatsController` con `@Operation` y `@ApiResponse` (200 `ConsumptionStatsResponse`; 404 y 503 `ProblemDetail` en `application/problem+json`); verificar con test de contexto que `/v3/api-docs` describe las respuestas 200, 404 y 503 de `GET /api/v1/stats` y que `/swagger-ui.html` lleva a Swagger UI (200 tras redirección), y a mano abriendo Swagger UI y ejecutando la petición.
 - [ ] 8.4 Añadir a `[Unreleased]` del `CHANGELOG.md` la documentación OpenAPI (`/v3/api-docs`, `/swagger-ui.html`); verificar la entrada.

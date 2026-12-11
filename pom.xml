@@ -31,6 +31,8 @@
 		<!-- Semantic Versioning 2.0.0: MAJOR.MINOR.PATCH con pre-release y build opcionales -->
 		<!-- Reactor RabbitMQ ya no está en el BOM de Reactor que gestiona Spring Boot 4 -->
 		<reactor-rabbitmq.version>1.5.6</reactor-rabbitmq.version>
+		<!-- Misma versión que pet (variante WebFlux) -->
+		<springdoc.version>3.2.1</springdoc.version>
 		<semver.regex>^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$</semver.regex>
 	</properties>
 	<dependencies>
@@ -75,6 +77,12 @@
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
 
+		<dependency>
+			<!-- Documentación OpenAPI: /v3/api-docs y Swagger UI en /swagger-ui.html -->
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+			<version>${springdoc.version}</version>
+		</dependency>
 		<dependency>
 			<groupId>io.projectreactor.rabbitmq</groupId>
 			<artifactId>reactor-rabbitmq</artifactId>
